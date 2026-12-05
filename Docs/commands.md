@@ -223,7 +223,7 @@ Stop the service before publishing over the same folder, then start it again (or
 Needs Inno Setup (`ISCC.exe`; the script can install it via winget). Publishes Desktop + API into `artifacts/installer-staging`, then compiles:
 
 ```powershell
-./scripts/build-setup.ps1              # full Setup (bundled Postgres) — first install / USB
+./scripts/build-setup.ps1              # full Setup (bundled Postgres) — first install / USB; version = latest release tag
 ./scripts/build-setup.ps1 -UpdateOnly  # smaller update Setup (no Postgres) — GitHub Releases / in-app update
 ./scripts/build-setup.ps1 -Version 1.2.0 -UpdateOnly
 # reuse staging: -SkipPublish

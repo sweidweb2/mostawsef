@@ -7,7 +7,7 @@ Related: [`deploy-plan.md`](deploy-plan.md) · publish commands: [`Docs/commands
 
 ## Preferred: first install with Setup.exe
 
-1. On the build PC: `./scripts/build-setup.ps1` (full Setup with Postgres — writes `Mostawsef-Setup-{version}.exe`; does not overwrite older builds)
+1. On the build PC: `./scripts/build-setup.ps1` (full Setup with Postgres — writes `Mostawsef-Setup-{version}.exe` numbered as the **latest GitHub release**, never above it, so the clinic's Check for updates sees the next release; it replaces a Setup with that same number)
 2. Copy that versioned Setup from `mostawsef-3ammo\[2] Builds\` to the clinic PC (USB is fine)
 3. Run it **as Administrator**
 4. If PostgreSQL is already installed, enter the **postgres** superuser password when asked (leave blank on a new PC — Setup uses the **bundled offline** Postgres installer)

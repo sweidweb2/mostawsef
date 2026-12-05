@@ -3,9 +3,10 @@
     Publish Desktop + API and compile Mostawsef-Setup.exe (Inno Setup).
 
 .PARAMETER Version
-    Setup version (semver). Default: auto — next patch after the highest Mostawsef-Setup-*.exe
-    already in OutputDir (starts at 1.0.0). Pass an explicit version to force one
-    (fails if that file already exists, unless -Force).
+    Setup version (semver). Default: auto — the latest GitHub release (highest v*.*.* tag on origin), so a USB
+    install is never numbered above the releases and the next release always shows as an update (replaces an
+    existing Setup with that number). Without tags: next patch after the highest Mostawsef-Setup-*.exe in OutputDir.
+    Pass an explicit version to force one (fails if that file already exists, unless -Force).
 
 .PARAMETER OutputDir
     Folder for versioned Setup exes (default: Desktop\mostawsef-3ammo\[2] Builds).
@@ -88,11 +89,40 @@ function Get-NextSetupVersion([string] $dir) {
     return '{0}.{1}.{2}' -f $max.Major, $max.Minor, ($max.Patch + 1)
 }
 
+# Highest vX.Y.Z tag on origin (the Release workflow's counter), or $null when git/tags are unavailable.
+function Get-LatestReleaseVersion {
+    Push-Location $repoRoot
+    try {
+        git fetch --tags --force --quiet origin 2>$null
+        $best = $null
+        foreach ($tag in @(git tag -l 'v*.*.*' 2>$null)) {
+            if ($tag -match '^v(\d+)\.(\d+)\.(\d+)$') {
+                $v = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+                if (-not $best -or $v -gt $best) { $best = $v }
+            }
+        }
+        if ($best) { return '{0}.{1}.{2}' -f $best.Major, $best.Minor, $best.Build }
+        return $null
+    } catch {
+        return $null
+    } finally {
+        Pop-Location
+    }
+}
+
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
 if ([string]::IsNullOrWhiteSpace($Version) -or $Version -eq 'auto') {
-    $Version = Get-NextSetupVersion $OutputDir
-    Write-Host "Auto version: $Version (next after existing Builds)" -ForegroundColor DarkGray
+    # Same number as the latest release (never its own counter): a local number above the releases made clinics
+    # report "up to date" while newer releases existed (USB 1.0.7 vs release 1.0.5).
+    $Version = Get-LatestReleaseVersion
+    if ($Version) {
+        $Force = $true
+        Write-Host "Auto version: $Version (latest GitHub release)" -ForegroundColor DarkGray
+    } else {
+        $Version = Get-NextSetupVersion $OutputDir
+        Write-Host "Auto version: $Version (no release tags found; next after existing Builds)" -ForegroundColor Yellow
+    }
 } elseif ($Version -notmatch '^\d+\.\d+\.\d+$') {
     throw "Version must be semver like 1.2.3 (or 'auto'). Got: $Version"
 }
