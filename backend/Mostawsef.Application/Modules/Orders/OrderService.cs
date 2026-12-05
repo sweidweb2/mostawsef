@@ -38,6 +38,9 @@ public interface IOrderService
 
     /// <summary>Creates the patient (if new), the order, its items and the first payment in one transaction.</summary>
     Task<OrderDetailsDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Permanently deletes the order with its items and payments (one transaction). <paramref name="version"/> must be the loaded one.</summary>
+    Task DeleteAsync(Guid id, int? version, CancellationToken cancellationToken);
 }
 
 public class OrderService(
@@ -202,6 +205,25 @@ public class OrderService(
             cancellationToken);
 
         return ToDetails(order);
+    }
+
+    public async Task DeleteAsync(Guid id, int? version, CancellationToken cancellationToken)
+    {
+        var order = await orders.GetForPaymentAsync(id, cancellationToken) ?? throw AppException.NotFound();
+        EnsureCurrentVersion(order, version, "Version");
+        var details = new { order.Number, order.PatientName, Tests = order.Items.Count, Payments = order.Payments.Count, order.Total, order.Paid };
+
+        orders.Remove(order);
+        await orders.SaveChangesAsync(cancellationToken);
+
+        await activity.LogAsync(
+            new ActivityEntry(ActivityActions.OrderDeleted, ActivityModules.Orders, "Deleted an order")
+            {
+                EntityType = nameof(Order),
+                EntityId = id.ToString(),
+                Details = details,
+            },
+            cancellationToken);
     }
 
     public async Task<OrderDetailsDto> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -444,7 +466,7 @@ public class OrderService(
     }
 
     private static OrderListItemDto ToListItem(OrderListRow o) => new(
-        o.Id, o.Number, o.CreatedAt, o.PatientName, o.PatientPhone, o.TestsCount, o.Total, o.Paid, o.Status.ToString(), o.Currency);
+        o.Id, o.Number, o.CreatedAt, o.PatientName, o.PatientPhone, o.TestsCount, o.Total, o.Paid, o.Status.ToString(), o.Currency, o.Version);
 
     private static OrderDetailsDto ToDetails(OrderDetailsRow o) => new(
         o.Id, o.Number, o.CreatedAt, o.CreatedBy, o.PatientId, o.PatientName, o.PatientPhone, o.Status.ToString(), o.Currency,

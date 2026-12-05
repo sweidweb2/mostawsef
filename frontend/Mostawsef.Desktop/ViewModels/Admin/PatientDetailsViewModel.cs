@@ -4,22 +4,32 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Mostawsef.Contracts.Common;
 using Mostawsef.Contracts.Orders;
 using Mostawsef.Contracts.Patients;
 using Mostawsef.Desktop.Services.Api;
 using Mostawsef.Desktop.Services.Diagnostics;
+using Mostawsef.Desktop.Services.Local;
 using Mostawsef.Desktop.Services.Navigation;
+using Mostawsef.Desktop.Services.Ui;
 using Mostawsef.Desktop.ViewModels.Shell;
 
 namespace Mostawsef.Desktop.ViewModels.Admin;
 
 /// <summary>
 /// Admin portal sub-page: one patient's details and their orders as cards (newest first, up to
-/// <see cref="OrdersShown"/>); a card opens that order's details. Call <see cref="Show"/> before it opens.
+/// <see cref="OrdersShown"/>); a card opens that order's details or deletes it. Call <see cref="Show"/> before it opens.
 /// One HTTP call loads the full patient and the order cards.
 /// </summary>
-public partial class PatientDetailsViewModel(PatientsApi patients, NavigationService navigation, ErrorReporter errors)
+public partial class PatientDetailsViewModel(
+    PatientsApi patients,
+    OrdersApi orders,
+    NavigationService navigation,
+    IDialogService dialogs,
+    IToastService toasts,
+    LocalizationService localization,
+    ErrorReporter errors)
     : ViewModelBase, ILoadablePage, IReusablePage, IBreadcrumbPage
 {
     /// <summary>The most orders shown (the API's largest page).</summary>
@@ -103,6 +113,33 @@ public partial class PatientDetailsViewModel(PatientsApi patients, NavigationSer
                 page.OrderId = order.Id;
             })
             : Task.CompletedTask;
+    }
+
+    /// <summary>After confirming, deletes the order (its tests and payments too) and removes its card.</summary>
+    [RelayCommand]
+    private async Task DeleteOrderAsync(OrderListItemDto? order)
+    {
+        if (order is null
+            || !await dialogs.ConfirmAsync(
+                localization.Format("Orders.DeleteConfirm", order.Number),
+                title: localization.Get("Orders.DeleteTitle"),
+                confirmText: localization.Get("Common.Delete"),
+                isDanger: true))
+        {
+            return;
+        }
+
+        var result = await orders.DeleteOrderAsync(order.Id, order.Version);
+        if (!result.IsSuccess)
+        {
+            toasts.Error(localization.Get(ApiErrorKeys.ActionFailure(result, localization)));
+            return;
+        }
+
+        Orders.Remove(order);
+        OnPropertyChanged(nameof(IsEmpty));
+        WeakReferenceMessenger.Default.Send(new OrderDeletedMessage(order.Id));
+        toasts.Success(localization.Get("Orders.Deleted"));
     }
 
     private async Task LoadAsync()

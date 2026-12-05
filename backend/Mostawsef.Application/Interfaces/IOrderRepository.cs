@@ -15,7 +15,8 @@ public record OrderListRow(
     long Total,
     long Paid,
     OrderStatus Status,
-    string Currency);
+    string Currency,
+    int Version);
 
 /// <summary>Order details projection; Paid and TestsCount are stored on the order.</summary>
 public record OrderDetailsRow(
@@ -91,6 +92,9 @@ public interface IOrderRepository
     void RemovePayment(Payment payment);
 
     void Add(Order order);
+
+    /// <summary>Marks a tracked order (loaded with <see cref="GetForPaymentAsync"/>) and its items and payments for hard delete.</summary>
+    void Remove(Order order);
 
     /// <summary>Saves every change of the request's unit of work (e.g. a new patient and its order) in one transaction.</summary>
     Task SaveChangesAsync(CancellationToken cancellationToken);

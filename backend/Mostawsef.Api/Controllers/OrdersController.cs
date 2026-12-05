@@ -56,6 +56,18 @@ public class OrdersController(IOrderService orders) : ControllerBase
         Guid id, Guid paymentId, [FromQuery] int? version, CancellationToken cancellationToken) =>
         orders.DeletePaymentAsync(id, paymentId, version, cancellationToken);
 
+    /// <summary>Deletes the order with its tests and payments; <paramref name="version"/> is the version the client loaded.</summary>
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid id, [FromQuery] int? version, CancellationToken cancellationToken)
+    {
+        await orders.DeleteAsync(id, version, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost]
     [ProducesResponseType<OrderDetailsDto>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -37,6 +37,10 @@ public class OrdersApi(ApiClient api)
         Guid orderId, Guid paymentId, int version, CancellationToken cancellationToken = default) =>
         api.DeleteAsync<OrderDetailsDto>($"api/orders/{orderId}/payments/{paymentId}?version={version}", cancellationToken);
 
+    /// <summary>Deletes the order with its tests and payments; <paramref name="version"/> is the one the user saw.</summary>
+    public Task<ApiResult<bool>> DeleteOrderAsync(Guid id, int version, CancellationToken cancellationToken = default) =>
+        api.DeleteAsync($"api/orders/{id}?version={version}", cancellationToken);
+
     public Task<ApiResult<OrderDetailsDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default) =>
         api.PostAsync<CreateOrderRequest, OrderDetailsDto>("api/orders", request, cancellationToken);
 }

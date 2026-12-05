@@ -46,6 +46,14 @@
                                              Cursor="Hand"
                                              Title="{Binding Number}"
                                              Subtitle="{Binding CreatedAt, Converter={x:Static conv:ValueConverters.LocalDateTime}}">
+                                        <ui:Card.HeaderActions>
+                                            <ui:IconButton Name="DeleteOrderButton"
+                                                           Classes="ghost destructive sm"
+                                                           Icon="{StaticResource IconDelete}"
+                                                           ToolTip.Tip="{l:Tr Orders.Delete}"
+                                                           Command="{Binding $parent[ItemsControl].((vm:PatientDetailsViewModel)DataContext).DeleteOrderCommand}"
+                                                           CommandParameter="{Binding}" />
+                                        </ui:Card.HeaderActions>
                                         <DockPanel>
                                             <ui:Badge DockPanel.Dock="Bottom" HorizontalAlignment="Left"
                                                       Kind="{Binding Status, Converter={x:Static conv:ValueConverters.OrderStatusToBadgeKind}}"

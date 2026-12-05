@@ -180,16 +180,37 @@ public partial class OrderDetailsViewModel(
         var result = await orders.DeletePaymentAsync(order.Id, payment.Id, order.Version);
         if (!result.IsSuccess)
         {
-            var code = result.Problem?.Code;
-            var codeKey = code is null ? null : "ErrorCode." + code;
-            toasts.Error(localization.Get(
-                result.Error is ApiError.Unreachable or ApiError.Timeout ? ApiErrorKeys.Action(result.Error)
-                : codeKey is not null && localization.Get(codeKey) != codeKey ? codeKey
-                : "Error.RequestFailed"));
+            toasts.Error(localization.Get(ApiErrorKeys.ActionFailure(result, localization)));
             return;
         }
 
         ApplyOrder(result.Value!, "OrderDetails.PaymentDeleted");
+    }
+
+    /// <summary>After confirming, deletes the whole order (its tests and payments too) and goes back to where it was opened from.</summary>
+    [RelayCommand]
+    private async Task DeleteOrderAsync()
+    {
+        if (Order is not { } order
+            || !await dialogs.ConfirmAsync(
+                localization.Format("Orders.DeleteConfirm", order.Number),
+                title: localization.Get("Orders.DeleteTitle"),
+                confirmText: localization.Get("Common.Delete"),
+                isDanger: true))
+        {
+            return;
+        }
+
+        var result = await orders.DeleteOrderAsync(order.Id, order.Version);
+        if (!result.IsSuccess)
+        {
+            toasts.Error(localization.Get(ApiErrorKeys.ActionFailure(result, localization)));
+            return;
+        }
+
+        WeakReferenceMessenger.Default.Send(new OrderDeletedMessage(order.Id));
+        toasts.Success(localization.Get("Orders.Deleted"));
+        await navigation.BackAsync();
     }
 
     private void ApplyOrder(OrderDetailsDto updated, string successKey)

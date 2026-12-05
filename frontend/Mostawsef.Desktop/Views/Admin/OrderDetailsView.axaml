@@ -28,6 +28,13 @@
                             <TextBlock Text="{l:Tr OrderDetails.ExportInvoice}" />
                         </StackPanel>
                     </Button>
+                    <Button Name="DeleteOrderButton" Classes="danger" Command="{Binding DeleteOrderCommand}"
+                            IsVisible="{Binding HasOrder}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapControls}">
+                            <PathIcon Data="{StaticResource IconDelete}" />
+                            <TextBlock Text="{l:Tr Orders.Delete}" />
+                        </StackPanel>
+                    </Button>
                     <ui:Badge Name="RefundBadge"
                               IsVisible="{Binding NeedsRefund}"
                               Kind="Info"

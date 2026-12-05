@@ -19,11 +19,15 @@ using Mostawsef.Desktop.ViewModels.Shell;
 
 namespace Mostawsef.Desktop.ViewModels.Admin;
 
-/// <summary>Admin portal: orders, newest first, with search (patient name, phone or number) and paging; opens New order and Order details.</summary>
+/// <summary>
+/// Admin portal: orders, newest first, with search (patient name, phone or number) and paging; opens New order and
+/// Order details, prints/exports an invoice, and deletes an order from its row.
+/// </summary>
 public partial class OrdersViewModel(
     OrdersApi orders,
     NavigationService navigation,
     InvoiceService invoices,
+    IDialogService dialogs,
     IToastService toasts,
     LocalizationService localization,
     ErrorReporter errors)
@@ -35,12 +39,23 @@ public partial class OrdersViewModel(
     /// <summary>One Order details page for this portal visit; reset on each open so PageHost can reuse its view.</summary>
     private OrderDetailsViewModel? _orderDetails;
 
+    /// <summary>The order this page is deleting itself: its own <see cref="OrderDeletedMessage"/> must not mark the list stale.</summary>
+    private Guid? _deletingOrderId;
+
     protected override Task LoadOnActivateAsync()
     {
         // Weak, so the page is not kept alive by the messenger; registered once, on first activation.
         if (!WeakReferenceMessenger.Default.IsRegistered<OrderChangedMessage>(this))
         {
             WeakReferenceMessenger.Default.Register<OrdersViewModel, OrderChangedMessage>(this, (page, message) => page.OnOrderChanged(message));
+            // A deleted order changes the page contents and the total: reload when the list is shown again.
+            WeakReferenceMessenger.Default.Register<OrdersViewModel, OrderDeletedMessage>(this, (page, message) =>
+            {
+                if (message.OrderId != page._deletingOrderId)
+                {
+                    page.MarkStale();
+                }
+            });
         }
 
         return base.LoadOnActivateAsync();
@@ -154,6 +169,46 @@ public partial class OrdersViewModel(
         {
             IsInvoiceBusy = false;
         }
+    }
+
+    /// <summary>After confirming, deletes the order (its tests and payments too) and takes its row off the page.</summary>
+    [RelayCommand]
+    private async Task DeleteAsync(OrderListItemDto? item)
+    {
+        if (item is null
+            || !await dialogs.ConfirmAsync(
+                Localization.Format("Orders.DeleteConfirm", item.Number),
+                title: Localization.Get("Orders.DeleteTitle"),
+                confirmText: Localization.Get("Common.Delete"),
+                isDanger: true))
+        {
+            return;
+        }
+
+        if (await ReadAsync(ct => orders.DeleteOrderAsync(item.Id, item.Version, ct)) is not { } result)
+        {
+            return;
+        }
+
+        if (!result.IsSuccess)
+        {
+            ShowError(result);
+            return;
+        }
+
+        Toasts.Success(Localization.Get("Orders.Deleted"));
+        _deletingOrderId = item.Id;
+        try
+        {
+            // Other pages (the patients list) drop or refresh what they show for this order.
+            WeakReferenceMessenger.Default.Send(new OrderDeletedMessage(item.Id));
+        }
+        finally
+        {
+            _deletingOrderId = null;
+        }
+
+        await RemoveDeletedAsync(item.Id, o => o.Id);
     }
 
     [RelayCommand]

@@ -109,7 +109,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{l:Tr Common.Actions}" Width="140">
+                        <DataGridTemplateColumn Header="{l:Tr Common.Actions}" Width="176">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate x:DataType="orders:OrderListItemDto">
                                     <StackPanel Orientation="Horizontal" Margin="8,0" Spacing="{StaticResource Space1}"
@@ -128,6 +128,12 @@
                                                        Icon="{StaticResource IconDownload}"
                                                        ToolTip.Tip="{l:Tr OrderDetails.ExportInvoice}"
                                                        Command="{Binding $parent[DataGrid].((vm:OrdersViewModel)DataContext).ExportInvoiceCommand}"
+                                                       CommandParameter="{Binding}" />
+                                        <ui:IconButton Name="DeleteOrderRowButton"
+                                                       Classes="ghost destructive sm"
+                                                       Icon="{StaticResource IconDelete}"
+                                                       ToolTip.Tip="{l:Tr Orders.Delete}"
+                                                       Command="{Binding $parent[DataGrid].((vm:OrdersViewModel)DataContext).DeleteCommand}"
                                                        CommandParameter="{Binding}" />
                                     </StackPanel>
                                 </DataTemplate>

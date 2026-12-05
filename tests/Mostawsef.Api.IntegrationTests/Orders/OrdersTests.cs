@@ -951,6 +951,72 @@ public class OrdersTests(ApiFactory factory)
         Assert.Contains(log.Items, i => i.Action == "patients.delete_refused");
     }
 
+    [Fact]
+    public async Task Deleting_an_order_removes_its_tests_and_payments_and_lets_the_patient_be_deleted()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var patient = await CreatePatientAsync(admin);
+        var first = await CreateTestAsync(admin, labCost: 0);
+        var second = await CreateTestAsync(admin, labCost: 0);
+        var order = await CreateOrderAsync(admin, new CreateOrderRequest
+        {
+            PatientId = patient.Id,
+            Items = [new() { LabTestId = first.Id }, new() { LabTestId = second.Id }],
+            Addon = 10000,
+            FirstPayment = new() { Amount = 2000, Method = PaymentMethods.Cash },
+        });
+        var paid = await PayAsync(admin, order.Id, new() { Amount = 3000, Method = PaymentMethods.Card });
+
+        var response = await admin.DeleteAsync($"{Url}/{order.Id}?version={paid.Version}", Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{Url}/{order.Id}", Ct)).StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(0, await db.OrderItems.CountAsync(i => i.OrderId == order.Id, Ct));
+            Assert.Equal(0, await db.Set<Payment>().CountAsync(p => p.OrderId == order.Id, Ct));
+            Assert.Equal(2, await db.LabTests.CountAsync(t => t.Id == first.Id || t.Id == second.Id, Ct)); // the catalog stays
+        }
+
+        Assert.Empty((await admin.GetJsonAsync<PagedResult<OrderListItemDto>>($"{Url}?patientId={patient.Id}")).Items);
+        Assert.Empty((await admin.GetJsonAsync<PatientDetailsDto>($"api/patients/{patient.Id}/details")).Orders);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"api/patients/{patient.Id}", Ct)).StatusCode);
+
+        var super = await factory.CreateClientAsAsync(TestUsers.Super);
+        var log = await super.GetJsonAsync<CursorPage<ActivityLogListItemDto>>("api/activity-logs?search=orders.deleted&pageSize=100");
+        Assert.Contains(log.Items, i => i.Action == "orders.deleted");
+    }
+
+    [Fact]
+    public async Task Deleting_an_order_needs_its_current_version_an_existing_order_and_the_admin_role()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var patient = await CreatePatientAsync(admin);
+        var test = await CreateTestAsync(admin, labCost: 0);
+        var order = await CreateOrderAsync(admin, ForPatient(patient.Id, test.Id));
+        var stale = order.Version;
+        var paid = await PayAsync(admin, order.Id, new() { Amount = 1000, Method = PaymentMethods.Cash });
+
+        var conflict = await ProblemResponse.ReadAsync(await admin.DeleteAsync($"{Url}/{order.Id}?version={stale}", Ct));
+        Assert.Equal((HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict), (conflict.Status, conflict.Code));
+
+        var omitted = await ProblemResponse.ReadAsync(await admin.DeleteAsync($"{Url}/{order.Id}", Ct));
+        Assert.Equal(HttpStatusCode.BadRequest, omitted.Status);
+        Assert.Equal([ErrorCodes.Required], omitted.Errors["Version"]);
+
+        var missing = await ProblemResponse.ReadAsync(await admin.DeleteAsync($"{Url}/{Guid.NewGuid()}?version=0", Ct));
+        Assert.Equal((HttpStatusCode.NotFound, ErrorCodes.NotFound), (missing.Status, missing.Code));
+
+        var super = await factory.CreateClientAsAsync(TestUsers.Super);
+        Assert.Equal(HttpStatusCode.Forbidden, (await super.DeleteAsync($"{Url}/{order.Id}?version={paid.Version}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().DeleteAsync($"{Url}/{order.Id}?version={paid.Version}", Ct)).StatusCode);
+
+        // Nothing above removed it.
+        var kept = await admin.GetJsonAsync<OrderDetailsDto>($"{Url}/{order.Id}");
+        Assert.Equal((1, 1000L), (kept.Items.Count, kept.Paid));
+    }
+
     private static CreateOrderRequest ForPatient(Guid patientId, Guid testId) =>
         new() { PatientId = patientId, Items = [new() { LabTestId = testId }], Addon = 10000 };
 

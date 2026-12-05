@@ -48,6 +48,7 @@ public static class PaymentMethods
 }
 
 /// <param name="Currency">Clinic currency code copied when the order was created (display amounts with this, not the live clinic setting).</param>
+/// <param name="Version">The order's concurrency version (sent back when deleting the order from a list or card).</param>
 public record OrderListItemDto(
     Guid Id,
     string Number,
@@ -58,7 +59,8 @@ public record OrderListItemDto(
     long Total,
     long Paid,
     string Status,
-    string Currency);
+    string Currency,
+    int Version);
 
 /// <summary>How many orders are in each payment state (cancelled and refunded orders are not counted).</summary>
 /// <param name="Unpaid">Nothing paid yet (status Pending).</param>

@@ -49,6 +49,7 @@ public partial class PatientsViewModel : NumberedListViewModel<PatientDto>
 
         // An order was created or paid: a patient's unpaid tint may be out of date, so the list reloads when it is shown again.
         WeakReferenceMessenger.Default.Register<PatientsViewModel, OrderChangedMessage>(this, (page, _) => page.OnOrderChanged());
+        WeakReferenceMessenger.Default.Register<PatientsViewModel, OrderDeletedMessage>(this, (page, _) => page.OnOrderChanged());
         _patients = patients;
         _dialogs = dialogs;
         _print = print;

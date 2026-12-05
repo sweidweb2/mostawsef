@@ -44,7 +44,8 @@ public class PatientRepository(AppDbContext db) : IPatientRepository
                 o.Total,
                 o.Paid,
                 o.Status,
-                o.Currency))
+                o.Currency,
+                o.Version))
             .ToListAsync(cancellationToken);
 
     public Task<OrderPatientRow?> GetOrderPatientAsync(Guid id, CancellationToken cancellationToken) =>

@@ -257,9 +257,10 @@ public class LabTestsTests(ApiFactory factory)
         Assert.Equal(49, sheet.Column(1).Style.NumberFormat.NumberFormatId);
         Assert.Equal(49, sheet.Column(3).Style.NumberFormat.NumberFormatId);
         Assert.Equal(49, sheet.Cell("C3").Style.NumberFormat.NumberFormatId);
-        sheet.Cell("A3").Value = name;
-        sheet.Cell("B3").Value = 4;
-        sheet.Cell("C3").Value = code;
+        // Overwrite the sample row so this test never creates the template's "Complete blood count" (another test does).
+        sheet.Cell("A2").Value = name;
+        sheet.Cell("B2").Value = 4;
+        sheet.Cell("C2").Value = code;
         using var buffer = new MemoryStream();
         workbook.SaveAs(buffer);
         using var form = new MultipartFormDataContent();

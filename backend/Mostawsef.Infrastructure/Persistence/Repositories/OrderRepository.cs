@@ -75,7 +75,8 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
                 o.Total,
                 o.Paid,
                 o.Status,
-                o.Currency));
+                o.Currency,
+                o.Version));
 
         return await rows.ToPageAsync(orders, query, cancellationToken);
     }
@@ -140,6 +141,15 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
     public void RemovePayment(Payment payment) => db.Set<Payment>().Remove(payment);
 
     public void Add(Order order) => db.Orders.Add(order);
+
+    public void Remove(Order order)
+    {
+        // Payments are Restrict (never removed by accident); items cascade. Both are removed explicitly so the
+        // tracked graph and the database agree, and everything goes in the one SaveChanges transaction.
+        db.Set<Payment>().RemoveRange(order.Payments);
+        db.OrderItems.RemoveRange(order.Items);
+        db.Orders.Remove(order);
+    }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
