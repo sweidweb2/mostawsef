@@ -306,6 +306,7 @@ function Parse-ConnectionString([string] $cs) {
 # NOT NULL columns the new code no longer writes (nothing is dropped), and baselines the new history rows.
 # Every step checks first, so a fresh database or an already-repaired one is left untouched. One transaction.
 $PreResetRepairSql = @'
+SET client_min_messages = warning;
 DO $$
 BEGIN
   -- Separate IFs: PL/pgSQL plans a whole condition, so an OR would read the table before it exists (fresh install).
@@ -372,16 +373,22 @@ function Repair-PreResetSchema([string] $connectionString, [int] $defaultPort) {
     $p = if ($map['Port']) { $map['Port'] } else { "$defaultPort" }
     $h = if ($map['Host']) { $map['Host'] } else { '127.0.0.1' }
     $env:PGPASSWORD = $map['Password']
+    # The script runs with ErrorActionPreference=Stop, where Windows PowerShell turns any stderr line of a native
+    # command (even a psql NOTICE) into a terminating error. Judge psql by its exit code only.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
         # SQL goes through stdin: Windows PowerShell strips the double quotes from native arguments.
         $output = $PreResetRepairSql | & $psql -h $h -p $p -U $map['Username'] -d $map['Database'] -v ON_ERROR_STOP=1 -1 -q -f - 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            throw "Pre-reset schema repair failed (psql exit $LASTEXITCODE): $output"
-        }
-        Write-InstallLog 'Pre-reset schema check done.'
+        $exitCode = $LASTEXITCODE
     } finally {
+        $ErrorActionPreference = $previousPreference
         Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
     }
+    if ($exitCode -ne 0) {
+        throw "Pre-reset schema repair failed (psql exit $exitCode): $(($output | Out-String).Trim())"
+    }
+    Write-InstallLog 'Pre-reset schema check done.'
 }
 
 function Read-PostgresSuperPasswordFile {
