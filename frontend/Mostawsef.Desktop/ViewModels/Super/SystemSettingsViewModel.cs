@@ -8,6 +8,7 @@ using Mostawsef.Contracts.Settings;
 using Mostawsef.Desktop.Services.Api;
 using Mostawsef.Desktop.Services.Local;
 using Mostawsef.Desktop.Services.Ui;
+using Mostawsef.Desktop.Services.Updates;
 using Mostawsef.Desktop.ViewModels.Shell;
 
 namespace Mostawsef.Desktop.ViewModels.Super;
@@ -20,7 +21,8 @@ public partial class SystemSettingsViewModel(
     IDialogService dialogs,
     IToastService toasts,
     LocalizationService localization,
-    FolderPathPicker pickFolder) : ViewModelBase, ILoadablePage
+    FolderPathPicker pickFolder,
+    UpdateChecker updates) : ViewModelBase, ILoadablePage
 {
     private bool _loaded;
     private CancellationTokenSource? _loadCancellation;
@@ -46,6 +48,11 @@ public partial class SystemSettingsViewModel(
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResetDataCommand))]
     public partial bool IsResetting { get; private set; }
+
+    /// <summary>A manual update check is running: its button is disabled.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdateCommand))]
+    public partial bool IsCheckingForUpdate { get; private set; }
 
     public Task ActivateAsync() => _loaded ? Task.CompletedTask : LoadAsync();
 
@@ -78,6 +85,35 @@ public partial class SystemSettingsViewModel(
             toasts.Success(localization.Get("SystemSettings.Saved"));
         }
     }
+
+    /// <summary>Reads the GitHub feed now (ignores the 6-hour limit). A found update shows the portal banner.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdate))]
+    private async Task CheckForUpdateAsync()
+    {
+        IsCheckingForUpdate = true;
+        try
+        {
+            var result = await updates.CheckNowAsync(force: true);
+            switch (result)
+            {
+                case UpdateCheckResult.Available:
+                    toasts.Success(localization.Format("SystemSettings.UpdateFound", updates.AvailableVersion));
+                    break;
+                case UpdateCheckResult.UpToDate:
+                    toasts.Success(localization.Get("SystemSettings.UpdateUpToDate"));
+                    break;
+                default:
+                    toasts.Error(localization.Get("SystemSettings.UpdateCheckFailed"));
+                    break;
+            }
+        }
+        finally
+        {
+            IsCheckingForUpdate = false;
+        }
+    }
+
+    private bool CanCheckForUpdate() => !IsCheckingForUpdate;
 
     /// <summary>
     /// Deletes every patient, order, payment, lab test and log record; accounts and settings stay. The user must type

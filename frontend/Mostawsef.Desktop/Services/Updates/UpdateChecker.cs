@@ -16,6 +16,16 @@ namespace Mostawsef.Desktop.Services.Updates;
 /// Checks the public GitHub <c>latest.json</c> feed and holds the update banner's state. Install hands the download
 /// to <see cref="UpdateDownloader"/>, then the elevated silent Setup to a second process (<see cref="IUpdateHost"/>).
 /// </summary>
+public enum UpdateCheckResult
+{
+    /// <summary>Skipped: the last check was less than <see cref="UpdateChecker.MinCheckInterval"/> ago.</summary>
+    Skipped,
+    Available,
+    UpToDate,
+    /// <summary>Offline, timeout, error page or an unusable feed.</summary>
+    Failed,
+}
+
 public sealed partial class UpdateChecker : ObservableObject, IDisposable
 {
     public static readonly Uri DefaultFeedUrl =
@@ -102,21 +112,24 @@ public sealed partial class UpdateChecker : ObservableObject, IDisposable
 
     public string? DownloadUrl { get; private set; }
 
+    /// <summary>Version of the update the feed offers; null when none.</summary>
+    public string? AvailableVersion => _feed?.Version;
+
     /// <summary>Optional: portal confirms dirty forms before the app exits. Return false to abort.</summary>
     public Func<Task<bool>>? ConfirmLeaveAsync { get; set; }
 
     /// <summary>
     /// Reads the feed (at most once per <see cref="MinCheckInterval"/> unless <paramref name="force"/>). An offline PC,
-    /// a timeout, an error page or a malformed feed is expected and only means "no update"; anything else is thrown.
+    /// a timeout, an error page or a malformed feed is expected and only means "no update" (<see cref="UpdateCheckResult.Failed"/>); anything else is thrown.
     /// </summary>
-    public async Task CheckNowAsync(bool force = false, CancellationToken cancellationToken = default)
+    public async Task<UpdateCheckResult> CheckNowAsync(bool force = false, CancellationToken cancellationToken = default)
     {
         lock (_gate)
         {
             var now = _time.GetUtcNow();
             if (!force && now - _lastCheckAttempt < MinCheckInterval)
             {
-                return;
+                return UpdateCheckResult.Skipped;
             }
 
             _lastCheckAttempt = now;
@@ -131,7 +144,7 @@ public sealed partial class UpdateChecker : ObservableObject, IDisposable
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                return;
+                return UpdateCheckResult.Failed;
             }
 
             var feed = await response.Content.ReadFromJsonAsync<UpdateFeed>(JsonOptions, timeout.Token)
@@ -142,24 +155,27 @@ public sealed partial class UpdateChecker : ObservableObject, IDisposable
                 || string.IsNullOrWhiteSpace(feed.Sha256)
                 || !IsAllowedDownloadUrl(feed.Url))
             {
-                return;
+                return UpdateCheckResult.Failed;
             }
 
             if (AppVersion.Compare(feed.Version, AppVersion.Current) <= 0)
             {
                 await SetUnavailableAsync().ConfigureAwait(false);
-                return;
+                return UpdateCheckResult.UpToDate;
             }
 
             await ApplyFeedAsync(feed).ConfigureAwait(false);
+            return UpdateCheckResult.Available;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Feed timeout: try again on the next check.
+            return UpdateCheckResult.Failed;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException)
         {
             // Offline, connection dropped, or an HTML error page instead of JSON: no update to show.
+            return UpdateCheckResult.Failed;
         }
     }
 

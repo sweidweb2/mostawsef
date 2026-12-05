@@ -372,6 +372,10 @@
   <data name="Orders.Subtitle" xml:space="preserve"><value>Lab test orders, newest first, with what was paid.</value></data>
   <data name="Orders.Filter.AllStatuses" xml:space="preserve"><value>All statuses</value></data>
   <data name="Orders.New" xml:space="preserve"><value>New order</value></data>
+  <data name="Orders.Delete" xml:space="preserve"><value>Delete order</value></data>
+  <data name="Orders.DeleteTitle" xml:space="preserve"><value>Delete order</value></data>
+  <data name="Orders.DeleteConfirm" xml:space="preserve"><value>Delete order {0}? Its tests and all its payments will be deleted too. This cannot be undone.</value></data>
+  <data name="Orders.Deleted" xml:space="preserve"><value>Order deleted.</value></data>
   <data name="Orders.Records" xml:space="preserve"><value>{0} orders</value></data>
   <data name="Orders.SearchPlaceholder" xml:space="preserve"><value>Search by patient name, phone or order number...</value></data>
   <data name="Orders.Col.Number" xml:space="preserve"><value>Order no.</value></data>
@@ -433,6 +437,7 @@
   <data name="Action.orders.payment_added" xml:space="preserve"><value>Order payment added</value></data>
   <data name="Action.orders.payment_updated" xml:space="preserve"><value>Order payment updated</value></data>
   <data name="Action.orders.payment_deleted" xml:space="preserve"><value>Order payment deleted</value></data>
+  <data name="Action.orders.deleted" xml:space="preserve"><value>Order deleted</value></data>
   <data name="OrderDetails.AddPayment" xml:space="preserve"><value>Add payment</value></data>
   <data name="OrderDetails.AddPaymentTitle" xml:space="preserve"><value>Add a payment</value></data>
   <data name="OrderDetails.EditPaymentTitle" xml:space="preserve"><value>Edit payment</value></data>
@@ -528,6 +533,12 @@
   <data name="SystemSettings.ResetConfirm" xml:space="preserve"><value>This permanently deletes all patients, orders, payments, lab tests, activity logs and system errors. Only user accounts and settings are kept. Take a backup first if you may need this data.</value></data>
   <data name="SystemSettings.ResetDone" xml:space="preserve"><value>Database reset: {0} patients, {1} orders, {2} lab tests and {3} log records deleted.</value></data>
   <data name="SystemSettings.ResetFailed" xml:space="preserve"><value>The database could not be reset. Nothing was deleted.</value></data>
+  <data name="SystemSettings.UpdatesTitle" xml:space="preserve"><value>Updates</value></data>
+  <data name="SystemSettings.UpdatesDescription" xml:space="preserve"><value>Look for a new version on GitHub now instead of waiting for the automatic check.</value></data>
+  <data name="SystemSettings.CheckForUpdate" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="SystemSettings.UpdateFound" xml:space="preserve"><value>Version {0} is available. Use the banner at the top to install it.</value></data>
+  <data name="SystemSettings.UpdateUpToDate" xml:space="preserve"><value>You already have the latest version.</value></data>
+  <data name="SystemSettings.UpdateCheckFailed" xml:space="preserve"><value>Could not check for updates. Check the internet connection and try again.</value></data>
   <data name="SuperDashboard.Revenue" xml:space="preserve"><value>Revenue</value></data>
   <data name="SuperDashboard.Outstanding" xml:space="preserve"><value>Outstanding balance</value></data>
   <data name="SuperDashboard.ActiveUsers" xml:space="preserve"><value>{0} active</value></data>

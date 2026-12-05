@@ -108,6 +108,62 @@ public class SystemSettingsPageTests : UiTestBase
     }
 
     [AvaloniaFact]
+    public async Task Check_for_update_forces_a_fresh_check_and_shows_the_found_version()
+    {
+        using var app = SuperWithSettings(Current);
+        app.Updates.Error = null;
+        app.Updates.RespondWithSetup("99.0.0", System.Text.Encoding.UTF8.GetBytes("setup"));
+        var (page, window) = await ShowPage(app);
+        var checker = app.Get<Mostawsef.Desktop.Services.Updates.UpdateChecker>();
+        await checker.CheckNowAsync(force: true); // the automatic check just ran; a plain check would now be skipped
+        var before = app.Updates.RequestCount;
+
+        await page.CheckForUpdateCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(before + 1, app.Updates.RequestCount);
+        Assert.True(checker.IsAvailable);
+        Assert.Contains(
+            window.GetVisualDescendants().OfType<Toast>().Select(t => t.Message),
+            m => m!.Contains("99.0.0"));
+        Assert.True(page.CheckForUpdateCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public async Task Check_for_update_says_when_the_app_is_up_to_date()
+    {
+        using var app = SuperWithSettings(Current);
+        app.Updates.Error = null;
+        app.Updates.RespondWith(new Mostawsef.Desktop.Services.Updates.UpdateFeed(
+            AppVersion.Current,
+            Mostawsef.Desktop.Services.Updates.UpdateChecker.AllowedDownloadPrefix + "v1/setup.exe",
+            "abc",
+            null,
+            null));
+        var (page, window) = await ShowPage(app);
+
+        await page.CheckForUpdateCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("You already have the latest version.", window.GetVisualDescendants().OfType<Toast>().Select(t => t.Message));
+    }
+
+    [AvaloniaFact]
+    public async Task Check_for_update_shows_an_error_when_the_feed_cannot_be_read()
+    {
+        using var app = SuperWithSettings(Current);
+        app.Updates.FailWithNetworkError();
+        var (page, window) = await ShowPage(app);
+
+        await page.CheckForUpdateCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains(
+            window.GetVisualDescendants().OfType<Toast>().Select(t => t.Message),
+            m => m!.StartsWith("Could not check for updates.", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
     public async Task A_too_long_backup_path_shows_a_field_error_without_calling_the_api()
     {
         using var app = SuperWithSettings(Current);

@@ -35,6 +35,20 @@
                 </ui:LoadingOverlay>
             </ui:Card>
 
+            <ui:Card Name="UpdatesCard" Title="{l:Tr SystemSettings.UpdatesTitle}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource GapGrid}">
+                    <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Text="{l:Tr SystemSettings.UpdatesDescription}" />
+                    <Button Name="CheckForUpdateButton" Grid.Column="1" Classes="secondary" VerticalAlignment="Center"
+                            Command="{Binding CheckForUpdateCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapControls}">
+                            <PathIcon Data="{StaticResource IconRefresh}" />
+                            <TextBlock Text="{l:Tr SystemSettings.CheckForUpdate}" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </ui:Card>
+
             <!-- Danger zone: wipe all data except the user accounts. -->
             <ui:Card Name="DangerZone" Title="{l:Tr SystemSettings.DangerZone}"
                      BorderBrush="{DynamicResource BrushDangerBorder}" BorderThickness="1">

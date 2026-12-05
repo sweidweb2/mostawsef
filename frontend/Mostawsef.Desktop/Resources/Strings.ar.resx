@@ -371,6 +371,10 @@
   <data name="Orders.Subtitle" xml:space="preserve"><value>طلبات التحاليل، الأحدث أولاً، مع ما تم دفعه.</value></data>
   <data name="Orders.Filter.AllStatuses" xml:space="preserve"><value>كل الحالات</value></data>
   <data name="Orders.New" xml:space="preserve"><value>طلب جديد</value></data>
+  <data name="Orders.Delete" xml:space="preserve"><value>حذف الطلب</value></data>
+  <data name="Orders.DeleteTitle" xml:space="preserve"><value>حذف الطلب</value></data>
+  <data name="Orders.DeleteConfirm" xml:space="preserve"><value>حذف الطلب {0}؟ سيتم حذف تحاليله وجميع دفعاته أيضًا. لا يمكن التراجع عن ذلك.</value></data>
+  <data name="Orders.Deleted" xml:space="preserve"><value>تم حذف الطلب.</value></data>
   <data name="Orders.Records" xml:space="preserve"><value>{0} طلب</value></data>
   <data name="Orders.SearchPlaceholder" xml:space="preserve"><value>ابحث باسم المريض أو الهاتف أو رقم الطلب...</value></data>
   <data name="Orders.Col.Number" xml:space="preserve"><value>رقم الطلب</value></data>
@@ -432,6 +436,7 @@
   <data name="Action.orders.payment_added" xml:space="preserve"><value>إضافة دفعة لطلب</value></data>
   <data name="Action.orders.payment_updated" xml:space="preserve"><value>تعديل دفعة لطلب</value></data>
   <data name="Action.orders.payment_deleted" xml:space="preserve"><value>حذف دفعة من طلب</value></data>
+  <data name="Action.orders.deleted" xml:space="preserve"><value>حذف طلب</value></data>
   <data name="OrderDetails.AddPayment" xml:space="preserve"><value>إضافة دفعة</value></data>
   <data name="OrderDetails.AddPaymentTitle" xml:space="preserve"><value>إضافة دفعة</value></data>
   <data name="OrderDetails.EditPaymentTitle" xml:space="preserve"><value>تعديل الدفعة</value></data>
@@ -527,6 +532,12 @@
   <data name="SystemSettings.ResetConfirm" xml:space="preserve"><value>سيؤدي هذا إلى حذف جميع المرضى والطلبات والمدفوعات والتحاليل وسجلات النشاط وأخطاء النظام نهائيًا. تبقى حسابات المستخدمين والإعدادات فقط. خذ نسخة احتياطية أولًا إذا كنت قد تحتاج هذه البيانات.</value></data>
   <data name="SystemSettings.ResetDone" xml:space="preserve"><value>تمت إعادة تعيين قاعدة البيانات: حُذف {0} مريض و{1} طلب و{2} تحليل و{3} سجل.</value></data>
   <data name="SystemSettings.ResetFailed" xml:space="preserve"><value>تعذرت إعادة تعيين قاعدة البيانات. لم يُحذف أي شيء.</value></data>
+  <data name="SystemSettings.UpdatesTitle" xml:space="preserve"><value>التحديثات</value></data>
+  <data name="SystemSettings.UpdatesDescription" xml:space="preserve"><value>ابحث عن إصدار جديد على GitHub الآن بدل انتظار الفحص التلقائي.</value></data>
+  <data name="SystemSettings.CheckForUpdate" xml:space="preserve"><value>التحقق من التحديثات</value></data>
+  <data name="SystemSettings.UpdateFound" xml:space="preserve"><value>الإصدار {0} متاح. استخدم الشريط في الأعلى لتثبيته.</value></data>
+  <data name="SystemSettings.UpdateUpToDate" xml:space="preserve"><value>لديك أحدث إصدار بالفعل.</value></data>
+  <data name="SystemSettings.UpdateCheckFailed" xml:space="preserve"><value>تعذر التحقق من التحديثات. تحقق من اتصال الإنترنت وحاول مرة أخرى.</value></data>
   <data name="SuperDashboard.Revenue" xml:space="preserve"><value>الإيرادات</value></data>
   <data name="SuperDashboard.Outstanding" xml:space="preserve"><value>المبالغ المستحقة</value></data>
   <data name="SuperDashboard.ActiveUsers" xml:space="preserve"><value>{0} نشط</value></data>
