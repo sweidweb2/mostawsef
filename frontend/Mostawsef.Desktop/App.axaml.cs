@@ -46,9 +46,10 @@ public partial class App : Application
         {
             var args = Environment.GetCommandLineArgs();
             var applicator = new UpdateApplicator(UpdateApplicator.DefaultLockDirectory);
-            if (UpdateApplicator.TryParseArgs(args, out var setupPath, out var sha256, out var waitPid))
+            if (UpdateApplicator.TryParseArgs(args, out var setupPath, out var sha256, out var waitPid, out var relaunchPath))
             {
-                RunApplyUpdate(desktop, applicator, setupPath, sha256, waitPid);
+                // The helper runs from a copy of the app; relaunch the installed Desktop, not the copy.
+                RunApplyUpdate(desktop, applicator, setupPath, sha256, waitPid, relaunchPath ?? UpdateHost.DesktopExePath);
                 base.OnFrameworkInitializationCompleted();
                 return;
             }
@@ -89,14 +90,19 @@ public partial class App : Application
     }
 
     private static void RunApplyUpdate(
-        IClassicDesktopStyleApplicationLifetime desktop, UpdateApplicator applicator, string setupPath, string sha256, int? waitPid)
+        IClassicDesktopStyleApplicationLifetime desktop,
+        UpdateApplicator applicator,
+        string setupPath,
+        string sha256,
+        int? waitPid,
+        string relaunchPath)
     {
         ShowPleaseWait(desktop);
         _ = Task.Run(() =>
         {
             try
             {
-                applicator.Apply(setupPath, sha256, UpdateHost.DesktopExePath, waitPid);
+                applicator.Apply(setupPath, sha256, relaunchPath, waitPid);
             }
             catch (Exception ex)
             {

@@ -18,7 +18,12 @@ public sealed class UpdateApplicator(string lockDirectory)
     public const string ApplyUpdateArg = "--apply-update";
     public const string WaitPidArg = "--wait-pid";
     public const string Sha256Arg = "--sha256";
+    public const string RelaunchArg = "--relaunch";
     public const string SilentSetupArguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS";
+    public const string SetupLogFileName = "setup-update.log";
+
+    /// <summary>Prefix of the per-update copies of the app the helper runs from (see <see cref="CopyHelper"/>).</summary>
+    public const string HelperFolderPrefix = "helper-";
 
     private static readonly TimeSpan LockPollInterval = TimeSpan.FromMilliseconds(500);
 
@@ -29,15 +34,63 @@ public sealed class UpdateApplicator(string lockDirectory)
 
     public string LockFilePath { get; } = Path.Combine(lockDirectory, "update.lock");
 
-    /// <summary>The arguments that start this helper for <paramref name="setupPath"/> (read back by <see cref="TryParseArgs"/>).</summary>
-    public static string BuildArgs(string setupPath, string sha256, int waitPid) =>
-        $"{ApplyUpdateArg} \"{setupPath}\" {Sha256Arg} {sha256} {WaitPidArg} {waitPid}";
+    /// <summary>
+    /// The arguments that start this helper for <paramref name="setupPath"/> (read back by <see cref="TryParseArgs"/>).
+    /// <paramref name="relaunchPath"/> is the installed Desktop to start after Setup (the helper runs from a copy).
+    /// </summary>
+    public static string BuildArgs(string setupPath, string sha256, int waitPid, string relaunchPath) =>
+        $"{ApplyUpdateArg} \"{setupPath}\" {Sha256Arg} {sha256} {WaitPidArg} {waitPid} {RelaunchArg} \"{relaunchPath}\"";
 
-    public static bool TryParseArgs(string[] args, out string setupPath, out string sha256, out int? waitPid)
+    /// <summary>Silent Setup arguments plus a log next to the downloaded Setup, so a failed update can be explained.</summary>
+    public static string SetupArguments(string setupPath) =>
+        $"{SilentSetupArguments} /LOG=\"{SetupLogPath(setupPath)}\"";
+
+    public static string SetupLogPath(string setupPath) =>
+        Path.Combine(Path.GetDirectoryName(setupPath) ?? string.Empty, SetupLogFileName);
+
+    /// <summary>
+    /// Copies the app folder to <c>{helpersRoot}\helper-{id}</c> and returns the copied exe. Setup must replace every
+    /// file of the installed app, so the helper that waits for it must not run from the install folder (a running exe
+    /// and its DLLs are locked). Earlier copies are removed when nothing runs from them any more.
+    /// </summary>
+    public static string CopyHelper(string appDirectory, string helpersRoot, string exeFileName, int id)
+    {
+        Directory.CreateDirectory(helpersRoot);
+        foreach (var old in Directory.EnumerateDirectories(helpersRoot, HelperFolderPrefix + "*"))
+        {
+            try
+            {
+                Directory.Delete(old, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Still in use (an earlier helper is running): the next update removes it.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Same.
+            }
+        }
+
+        var target = Path.Combine(helpersRoot, HelperFolderPrefix + id);
+        var source = Path.GetFullPath(appDirectory);
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination, overwrite: true);
+        }
+
+        return Path.Combine(target, exeFileName);
+    }
+
+    public static bool TryParseArgs(
+        string[] args, out string setupPath, out string sha256, out int? waitPid, out string? relaunchPath)
     {
         setupPath = string.Empty;
         sha256 = string.Empty;
         waitPid = null;
+        relaunchPath = null;
         for (var i = 0; i < args.Length; i++)
         {
             if (!string.Equals(args[i], ApplyUpdateArg, StringComparison.OrdinalIgnoreCase))
@@ -61,6 +114,10 @@ public sealed class UpdateApplicator(string lockDirectory)
                 else if (string.Equals(args[j], Sha256Arg, StringComparison.OrdinalIgnoreCase))
                 {
                     sha256 = args[j + 1];
+                }
+                else if (string.Equals(args[j], RelaunchArg, StringComparison.OrdinalIgnoreCase))
+                {
+                    relaunchPath = args[j + 1].Trim('"');
                 }
             }
 
@@ -215,7 +272,7 @@ public sealed class UpdateApplicator(string lockDirectory)
         Process.Start(new ProcessStartInfo
         {
             FileName = setupPath,
-            Arguments = SilentSetupArguments,
+            Arguments = SetupArguments(setupPath),
             UseShellExecute = true,
             Verb = "runas",
         });

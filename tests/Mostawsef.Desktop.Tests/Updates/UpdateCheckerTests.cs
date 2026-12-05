@@ -302,10 +302,12 @@ public class UpdateCheckerTests : UiTestBase
             ["Mostawsef.Desktop.exe", "--apply-update", @"C:\Temp\setup.exe", "--sha256", "abc123", "--wait-pid", "1234"],
             out var path,
             out var sha256,
-            out var pid));
+            out var pid,
+            out var relaunch));
         Assert.Equal(@"C:\Temp\setup.exe", path);
         Assert.Equal("abc123", sha256);
         Assert.Equal(1234, pid);
+        Assert.Null(relaunch); // no --relaunch: the helper relaunches its own exe
     }
 
     [Theory]

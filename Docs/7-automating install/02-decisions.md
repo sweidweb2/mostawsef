@@ -12,8 +12,9 @@ Concept (book): [`00-concept.md`](00-concept.md) · day-to-day: [`01-release-pla
 | **0.5** | Version feed | `latest.json` on each Release; app reads the stable “latest” URL below |
 | Version UI | Where it shows | Login screen; starting semver `1.0.0` in `Directory.Build.props` |
 | Protocol | API mismatch | Keep `ApiVersion.Current` (not in the update feed for v1) |
-| Silent flags | In-app Update | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS` |
-| Relaunch | After silent Setup | Desktop relaunches itself (`--apply-update`); Setup Launch is `skipifsilent` |
+| Silent flags | In-app Update | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG=<updates>\setup-update.log` |
+| Relaunch | After silent Setup | Desktop relaunches itself (`--apply-update`, helper runs from a copy in `updates\helper-*`, `--relaunch` = installed exe); Setup Launch is `skipifsilent` |
+| Files in use | Silent Setup | Setup stops `MostawsefApi` and waits for its process before copying (silent mode answers "file in use" with Abort); `DeinitializeSetup` starts the service again however Setup ends |
 | Failure | Install script | `install-clinic.ps1` exits `1`; log at `C:\Mostawsef\install-clinic.log` |
 | CI | Trigger | Push/merge to `main` → `.github/workflows/release.yml` (tests gate, auto patch bump + tag `vX.Y.Z`, then `-UpdateOnly`; optional dispatch for minor/major) |
 | Notify UI | When / who | After sign-in; any role; 6-hour throttle; quiet if offline |

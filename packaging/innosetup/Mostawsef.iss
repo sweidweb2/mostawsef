@@ -169,9 +169,57 @@ begin
   end;
 end;
 
+function ApiServiceExists: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\sc.exe'), 'query MostawsefApi', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+    and (ResultCode = 0);
+end;
+
+function ApiProcessRunning: Boolean;
+var
+  ResultCode: Integer;
+begin
+  { find exits 0 only when tasklist listed the image (its "no tasks" text is localized and never contains the name). }
+  Result := Exec(ExpandConstant('{sys}\cmd.exe'),
+    '/C tasklist /FI "IMAGENAME eq Mostawsef.Api.exe" | find /I "Mostawsef.Api.exe" >nul',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+{ Stops the API and waits until its process is gone, so no API file is still locked when files are copied.
+  Without this, the copy raced the exiting service: "file in use" (Retry worked), and silent in-app updates,
+  which answer that box with Abort, rolled back and left the service stopped. }
+procedure StopApiService;
+var
+  ResultCode, I: Integer;
+begin
+  if ApiServiceExists then
+    Exec(ExpandConstant('{sys}\sc.exe'), 'stop MostawsefApi', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  for I := 1 to 60 do
+  begin
+    if not ApiProcessRunning then
+      Exit;
+    Sleep(500);
+  end;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Mostawsef.Api.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  StopApiService;
+end;
+
+{ Runs however Setup ends (finished, failed, aborted, cancelled): never leave the clinic without its server.
+  After a rollback this starts the previous version again; when the service is already running it does nothing. }
+procedure DeinitializeSetup;
+var
+  ResultCode: Integer;
+begin
+  if ApiServiceExists then
+    Exec(ExpandConstant('{sys}\sc.exe'), 'start MostawsefApi', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

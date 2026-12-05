@@ -79,27 +79,58 @@ public class UpdateApplicatorTests : IDisposable
     [Fact]
     public void The_command_line_the_app_builds_is_the_one_the_helper_reads()
     {
-        var args = UpdateApplicator.BuildArgs(@"C:\Users\Clinic PC\updates\setup.exe", "abc123", 42);
+        var args = UpdateApplicator.BuildArgs(
+            @"C:\Users\Clinic PC\updates\setup.exe", "abc123", 42, @"C:\Program Files\Mostawsef\Desktop\Mostawsef.Desktop.exe");
 
         Assert.True(UpdateApplicator.TryParseArgs(
-            ["Mostawsef.Desktop.exe", .. SplitLikeWindows(args)], out var path, out var sha256, out var pid));
+            ["Mostawsef.Desktop.exe", .. SplitLikeWindows(args)], out var path, out var sha256, out var pid, out var relaunch));
         Assert.Equal(@"C:\Users\Clinic PC\updates\setup.exe", path);
         Assert.Equal("abc123", sha256);
         Assert.Equal(42, pid);
+        Assert.Equal(@"C:\Program Files\Mostawsef\Desktop\Mostawsef.Desktop.exe", relaunch);
     }
 
     [Fact]
     public void TryParseArgs_requires_setup_path()
     {
-        Assert.False(UpdateApplicator.TryParseArgs(["--apply-update"], out _, out _, out _));
-        Assert.False(UpdateApplicator.TryParseArgs(["--other"], out _, out _, out _));
+        Assert.False(UpdateApplicator.TryParseArgs(["--apply-update"], out _, out _, out _, out _));
+        Assert.False(UpdateApplicator.TryParseArgs(["--other"], out _, out _, out _, out _));
     }
 
     [Fact]
     public void TryParseArgs_refuses_a_setup_without_its_hash()
     {
         Assert.False(UpdateApplicator.TryParseArgs(
-            ["--apply-update", @"C:\Temp\setup.exe", "--wait-pid", "1234"], out _, out _, out _));
+            ["--apply-update", @"C:\Temp\setup.exe", "--wait-pid", "1234"], out _, out _, out _, out _));
+    }
+
+    [Fact]
+    public void The_silent_setup_writes_its_log_next_to_the_download()
+    {
+        var arguments = UpdateApplicator.SetupArguments(@"C:\Users\Clinic PC\updates\Mostawsef-Setup-1.0.9.exe");
+
+        Assert.StartsWith(UpdateApplicator.SilentSetupArguments, arguments, StringComparison.Ordinal);
+        Assert.EndsWith(@"/LOG=""C:\Users\Clinic PC\updates\setup-update.log""", arguments, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_helper_runs_from_a_full_copy_outside_the_install_folder_and_old_copies_are_removed()
+    {
+        var app = Path.Combine(_dir, "install", "Desktop");
+        Directory.CreateDirectory(Path.Combine(app, "runtimes", "win-x64"));
+        File.WriteAllText(Path.Combine(app, "Mostawsef.Desktop.exe"), "exe");
+        File.WriteAllText(Path.Combine(app, "runtimes", "win-x64", "native.dll"), "dll");
+        var updates = Path.Combine(_dir, "updates");
+        var stale = Path.Combine(updates, UpdateApplicator.HelperFolderPrefix + "1");
+        Directory.CreateDirectory(stale);
+
+        var helper = UpdateApplicator.CopyHelper(app, updates, "Mostawsef.Desktop.exe", 42);
+
+        Assert.Equal(Path.Combine(updates, UpdateApplicator.HelperFolderPrefix + "42", "Mostawsef.Desktop.exe"), helper);
+        Assert.Equal("exe", File.ReadAllText(helper));
+        Assert.Equal("dll", File.ReadAllText(Path.Combine(Path.GetDirectoryName(helper)!, "runtimes", "win-x64", "native.dll")));
+        Assert.False(Directory.Exists(stale));
+        Assert.True(File.Exists(Path.Combine(app, "Mostawsef.Desktop.exe"))); // the installed app is left as it was
     }
 
     [Fact]

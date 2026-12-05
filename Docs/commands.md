@@ -232,10 +232,12 @@ Needs Inno Setup (`ISCC.exe`; the script can install it via winget). Publishes D
 
 Publishes Desktop + API with `-p:Version=` matching the Setup file (login screen shows that semver; source default is `1.0.0` in `Directory.Build.props`).
 
-In-app **Update now** (portal banner): downloads Setup, checks sha256, then a helper runs  
-`Mostawsef-Setup-{version}.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS` (UAC),  
+In-app **Update now** (portal banner): downloads Setup, checks sha256, then a helper (run from a copy of the app in  
+`%LocalAppData%\Mostawsef\updates\helper-*`, so no installed file is locked) runs  
+`Mostawsef-Setup-{version}.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG=...` (UAC),  
 exits the old Desktop, and relaunches it when Setup finishes. Mid-update reopen shows a wait window.  
-On failure see `C:\Mostawsef\install-clinic.log`.  
+Setup stops the API service and waits for its process before copying files, and starts the service again however
+Setup ends. On failure see `%LocalAppData%\Mostawsef\updates\setup-update.log` and `C:\Mostawsef\install-clinic.log`.  
 After Setup, the API service restarts and applies DB migrations automatically; a short connection-lost banner is normal.  
 Data safety notes (backups before major updates): `Docs/7-automating install/03-data-safety.md`.
 

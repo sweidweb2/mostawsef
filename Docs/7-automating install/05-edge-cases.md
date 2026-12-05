@@ -25,6 +25,8 @@ Update this when update behavior changes. Decisions: [`02-decisions.md`](02-deci
 | UX | Mid-update reopen | **Handled** — `update.lock` wait window |
 | UX | Force update | **Deferred** — notify only |
 | Install | Silent Setup + service restart | **Handled** |
+| Install | API file still in use when copying | **Handled** — Setup stops the service and waits for its process first |
+| Install | Setup aborts / rolls back | **Handled** — the service is started again (old version); see `updates\setup-update.log` |
 | Install | Config preserve | **Handled** |
 | Install | Postgres not reinstalled on update | **Handled** — `-UpdateOnly` |
 | After | Migrations on API start | **Handled** — `DatabaseInitializer` |

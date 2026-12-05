@@ -4,6 +4,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using Mostawsef.Desktop.Services.Diagnostics;
 
 namespace Mostawsef.Desktop.Services.Updates;
 
@@ -30,13 +31,33 @@ public sealed class UpdateHost : IUpdateHost
         "Mostawsef",
         "updates");
 
-    public void StartApplyUpdate(string setupPath, string sha256, int currentProcessId) =>
+    public void StartApplyUpdate(string setupPath, string sha256, int currentProcessId)
+    {
+        // Run the helper from a copy so Setup can replace every installed file; if copying fails, run it in place
+        // (Setup then closes it, which still installs but skips the automatic relaunch).
+        var helperExe = DesktopExePath;
+        try
+        {
+            helperExe = UpdateApplicator.CopyHelper(
+                AppContext.BaseDirectory, DownloadDirectory, Path.GetFileName(DesktopExePath), currentProcessId);
+        }
+        catch (IOException ex)
+        {
+            ErrorReporter.WriteLocalOnly(ex, "Copying the update helper");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ErrorReporter.WriteLocalOnly(ex, "Copying the update helper");
+        }
+
         Process.Start(new ProcessStartInfo
         {
-            FileName = DesktopExePath,
-            Arguments = UpdateApplicator.BuildArgs(setupPath, sha256, currentProcessId),
+            FileName = helperExe,
+            Arguments = UpdateApplicator.BuildArgs(setupPath, sha256, currentProcessId, DesktopExePath),
             UseShellExecute = true,
+            WorkingDirectory = Path.GetDirectoryName(helperExe) ?? AppContext.BaseDirectory,
         });
+    }
 
     public void ExitApplication()
     {
