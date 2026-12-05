@@ -94,7 +94,9 @@ Schema changes apply when the new API starts (`MigrateAsync`). A short “connec
 - Force-update / block-old-clients → not in v1 (notify only).  
 - Private / signed feeds → public Releases for now; protect the GitHub account.  
 - Very large/slow Setup downloads → consider Pattern B later.  
-- Jumping across a **reset migration history** needs a one-time DB baseline (data is not wiped, but `MigrateAsync` can fail until history is aligned).
+- The one migration reset (2026-11-27) is handled by `install-clinic.ps1` (`Repair-PreResetSchema`): before the API
+  starts it adds what the old chain lacked and baselines the history, in one transaction (nothing is dropped; fresh and
+  already-repaired databases are skipped). Shipped migrations are append-only from now on, so no new reset will be needed.
 
 ---
 

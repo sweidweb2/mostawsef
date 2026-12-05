@@ -22,6 +22,10 @@ alwaysApply: false
 - Migrations live in `Infrastructure/Persistence/Migrations`; startup project is Api. The API applies pending migrations and
   seeds users (`Seed:Users`) on startup through `DatabaseInitializer`:
   `dotnet ef migrations add <Name> --project backend/Mostawsef.Infrastructure --startup-project backend/Mostawsef.Api --output-dir Persistence/Migrations`
+- Shipped migrations are append-only: never delete, squash/reset, rename or edit a migration that is in a release, and
+  every model change gets its own migration (clinics only run what is new). The 2026-11-27 reset broke a clinic:
+  history said "applied" but columns were missing, so every write failed with 500. `install-clinic.ps1`
+  (`Repair-PreResetSchema`) repairs databases from before that reset; do not add a second reset.
 - Connection string key: `ConnectionStrings:Default` (dev value in `appsettings.Development.json`, Docker PostgreSQL).
 - Portability (SQLite fallback): no PostgreSQL-only types/functions or raw SQL (not in migrations either: backfill
   existing rows with EF Core code from `DatabaseInitializer`); money as integer minor units. Only exception: index-only

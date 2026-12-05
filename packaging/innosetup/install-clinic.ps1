@@ -301,6 +301,89 @@ function Parse-ConnectionString([string] $cs) {
     return $map
 }
 
+# One-time repair for databases created before the 2026-11-27 migration reset (old history starts with
+# 20261107122006_InitialUsers). It adds what the squashed Initial expects but the old chain may lack, relaxes legacy
+# NOT NULL columns the new code no longer writes (nothing is dropped), and baselines the new history rows.
+# Every step checks first, so a fresh database or an already-repaired one is left untouched. One transaction.
+$PreResetRepairSql = @'
+DO $$
+BEGIN
+  -- Separate IFs: PL/pgSQL plans a whole condition, so an OR would read the table before it exists (fresh install).
+  IF to_regclass('"__EFMigrationsHistory"') IS NULL THEN
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261107122006_InitialUsers') THEN
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261115124223_PatientCreatedAtIndex') THEN
+    RAISE EXCEPTION 'Database predates the first clinic release (no 20261115124223_PatientCreatedAtIndex); repair it by hand.';
+  END IF;
+
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS "Addon" bigint NOT NULL DEFAULT 0;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS "ClientRequestId" uuid NULL;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS "ClientRequestId" uuid NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS "IX_orders_ClientRequestId" ON orders ("ClientRequestId");
+  CREATE UNIQUE INDEX IF NOT EXISTS "IX_payments_ClientRequestId" ON payments ("ClientRequestId");
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS "MustChangePassword" boolean NOT NULL DEFAULT false;
+  CREATE INDEX IF NOT EXISTS "IX_orders_PatientId_CreatedAt_Id" ON orders ("PatientId", "CreatedAt", "Id");
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'CK_payments_positive_amount') THEN
+    ALTER TABLE payments ADD CONSTRAINT "CK_payments_positive_amount" CHECK ("Amount" > 0) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'CK_orders_non_negative_money') THEN
+    ALTER TABLE orders ADD CONSTRAINT "CK_orders_non_negative_money" CHECK ("Total" >= 0 AND "Paid" >= 0 AND "Addon" >= 0) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'CK_orders_paid_within_total') THEN
+    ALTER TABLE orders ADD CONSTRAINT "CK_orders_paid_within_total" CHECK ("Paid" <= "Total") NOT VALID;
+  END IF;
+
+  -- Columns the old chain had but the current model does not: keep the data, stop requiring it.
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'PatientSearchName') THEN
+    ALTER TABLE orders ALTER COLUMN "PatientSearchName" DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'order_items' AND column_name = 'Price') THEN
+    ALTER TABLE order_items ALTER COLUMN "Price" DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'lab_tests' AND column_name = 'Price') THEN
+    ALTER TABLE lab_tests ALTER COLUMN "Price" DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'patients' AND column_name = 'IsInsured') THEN
+    ALTER TABLE patients ALTER COLUMN "IsInsured" DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'patients' AND column_name = 'GuardianPhone') THEN
+    ALTER TABLE patients ALTER COLUMN "GuardianPhone" DROP NOT NULL;
+  END IF;
+
+  INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+  SELECT v.id, '10.0.14'
+  FROM (VALUES ('20261127192254_Initial'), ('20261127192549_UserMustChangePasswordAndPatientOrdersIndex')) AS v(id)
+  WHERE NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" h WHERE h."MigrationId" = v.id);
+END $$;
+'@
+
+function Repair-PreResetSchema([string] $connectionString, [int] $defaultPort) {
+    $map = Parse-ConnectionString $connectionString
+    $psql = Get-PsqlPath
+    if (-not $psql -or -not $map['Password'] -or -not $map['Username'] -or -not $map['Database']) {
+        Write-InstallLog 'Skipping pre-reset schema check (psql or connection details missing).'
+        return
+    }
+
+    $p = if ($map['Port']) { $map['Port'] } else { "$defaultPort" }
+    $h = if ($map['Host']) { $map['Host'] } else { '127.0.0.1' }
+    $env:PGPASSWORD = $map['Password']
+    try {
+        # SQL goes through stdin: Windows PowerShell strips the double quotes from native arguments.
+        $output = $PreResetRepairSql | & $psql -h $h -p $p -U $map['Username'] -d $map['Database'] -v ON_ERROR_STOP=1 -1 -q -f - 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Pre-reset schema repair failed (psql exit $LASTEXITCODE): $output"
+        }
+        Write-InstallLog 'Pre-reset schema check done.'
+    } finally {
+        Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+    }
+}
+
 function Read-PostgresSuperPasswordFile {
     $candidates = @(
         (Join-Path $InstallRoot 'scripts\postgres-super.password')
@@ -387,6 +470,9 @@ See $logPath and Docs/3-Follow-ups/clinic-install-playbook.md.
         }
     }
 }
+
+# Before the API starts: its MigrateAsync must see a history and schema that match.
+Repair-PreResetSchema (Get-AppsettingsConnectionString) $port
 
 Write-InstallLog 'Installing / updating MostawsefApi Windows service...'
 & $serviceScript -ApiPath $apiDir -PostgresService $PostgresService
