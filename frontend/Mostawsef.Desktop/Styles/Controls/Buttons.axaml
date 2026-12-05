@@ -56,7 +56,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}" />
     </Style>
     <Style Selector="Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="Background" Value="{DynamicResource BrushNeutralSubtle}" />
         <Setter Property="Foreground" Value="{DynamicResource BrushText}" />
     </Style>
     <Style Selector="Button.secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">

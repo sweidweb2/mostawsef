@@ -51,12 +51,12 @@ Palette primitives (reference for new tokens and charts): `Brand50..Brand900` (b
 | Secondary | `BrushSecondary`, `...Hover`, `BrushSecondarySubtle`, `BrushOnSecondarySubtle` | `#4A90C8`, `#3478B0`, `#B7D6F0`, `#12395A` |
 | Background / surface | `BrushBackground`, `BrushSurface`, `BrushSurfaceAlt`, `BrushSurfaceRaised`, `BrushSurfaceSelected`, `BrushOverlay` | `#EAF3FB`, white, `#F4F8FC`, white, `#EAF3FB`, navy 40% |
 | Text | `BrushText`, `BrushTextMuted`, `BrushTextDisabled`, `BrushTextInverse`, `BrushTextLink` | `#132434`, `#5B6B7C`, `#9AA8B6`, white, `#1F5A8A` |
-| Border | `BrushBorder`, `BrushBorderStrong`, `BrushBorderBrand`, `BrushDivider`, `BrushFocus` | `#DDE4EB`, `#C5D0DB`, `#B7D6F0`, `#EDF1F5`, `#4A90C8` |
-| Success | `BrushSuccess`, `...Subtle`, `...Text`, `...Border` | `#1E8E5A`, `#E6F5EE`, `#146141`, `#A7DCC3` |
-| Warning | `BrushWarning`, `...Subtle`, `...Text`, `...Border` | `#C77700`, `#FFF4E0`, `#8A5300`, `#F5D29A` |
-| Error | `BrushDanger`, `...Hover`, `...Subtle`, `...Text`, `...Border`, `BrushOnDanger` | `#C93C3C`, `#A83030`, `#FDECEC`, `#8F2424`, `#F3B9B9`, white |
-| Info | `BrushInfo`, `...Subtle`, `...Text`, `...Border` | `#4A90C8`, `#EAF3FB`, `#1F5A8A`, `#B7D6F0` |
-| Disabled | `BrushDisabled`, `BrushDisabledText`, `BrushDisabledBorder` | `#EDF1F5`, `#9AA8B6`, `#DDE4EB` |
+| Border | `BrushBorder`, `BrushBorderStrong`, `BrushBorderBrand`, `BrushDivider`, `BrushFocus` | `#B8C4D0`, `#94A3B3`, `#8BBBE3`, `#D5DDE5`, `#4A90C8` |
+| Success | `BrushSuccess`, `...Subtle`, `...Text`, `...Border` | `#1E8E5A`, `#E6F5EE`, `#146141`, `#7CC6A2` |
+| Warning | `BrushWarning`, `...Subtle`, `...Text`, `...Border` | `#C77700`, `#FFF4E0`, `#8A5300`, `#E6B562` |
+| Error | `BrushDanger`, `...Hover`, `...Subtle`, `...Text`, `...Border`, `BrushOnDanger` | `#C93C3C`, `#A83030`, `#FDECEC`, `#8F2424`, `#E59292`, white |
+| Info | `BrushInfo`, `...Subtle`, `...Text`, `...Border` | `#4A90C8`, `#EAF3FB`, `#1F5A8A`, `#8BBBE3` |
+| Disabled | `BrushDisabled`, `BrushDisabledText`, `BrushDisabledBorder` | `#EDF1F5`, `#9AA8B6`, `#C5D0DB` |
 
 Dark mode is derived from the same palette: navy surfaces (`#0C1722` / `#122130`), and a lighter primary `#6AA6D6` with dark text on it (about 6:1).
 

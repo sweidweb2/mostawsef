@@ -93,42 +93,42 @@
             <SolidColorBrush x:Key="BrushTextLink" Color="#1F5A8A" />
 
             <!-- Border -->
-            <SolidColorBrush x:Key="BrushBorder" Color="#DDE4EB" />
-            <SolidColorBrush x:Key="BrushBorderStrong" Color="#C5D0DB" />
-            <SolidColorBrush x:Key="BrushBorderBrand" Color="#B7D6F0" />
-            <SolidColorBrush x:Key="BrushDivider" Color="#EDF1F5" />
+            <SolidColorBrush x:Key="BrushBorder" Color="#B8C4D0" />
+            <SolidColorBrush x:Key="BrushBorderStrong" Color="#94A3B3" />
+            <SolidColorBrush x:Key="BrushBorderBrand" Color="#8BBBE3" />
+            <SolidColorBrush x:Key="BrushDivider" Color="#D5DDE5" />
             <SolidColorBrush x:Key="BrushFocus" Color="#4A90C8" />
 
             <!-- Semantic: success -->
             <SolidColorBrush x:Key="BrushSuccess" Color="#1E8E5A" />
             <SolidColorBrush x:Key="BrushSuccessSubtle" Color="#E6F5EE" />
             <SolidColorBrush x:Key="BrushSuccessText" Color="#146141" />
-            <SolidColorBrush x:Key="BrushSuccessBorder" Color="#A7DCC3" />
+            <SolidColorBrush x:Key="BrushSuccessBorder" Color="#7CC6A2" />
 
             <!-- Semantic: warning -->
             <SolidColorBrush x:Key="BrushWarning" Color="#C77700" />
             <SolidColorBrush x:Key="BrushWarningSubtle" Color="#FFF4E0" />
             <SolidColorBrush x:Key="BrushWarningText" Color="#8A5300" />
-            <SolidColorBrush x:Key="BrushWarningBorder" Color="#F5D29A" />
+            <SolidColorBrush x:Key="BrushWarningBorder" Color="#E6B562" />
 
             <!-- Semantic: error (key name "Danger") -->
             <SolidColorBrush x:Key="BrushDanger" Color="#C93C3C" />
             <SolidColorBrush x:Key="BrushDangerHover" Color="#A83030" />
             <SolidColorBrush x:Key="BrushDangerSubtle" Color="#FDECEC" />
             <SolidColorBrush x:Key="BrushDangerText" Color="#8F2424" />
-            <SolidColorBrush x:Key="BrushDangerBorder" Color="#F3B9B9" />
+            <SolidColorBrush x:Key="BrushDangerBorder" Color="#E59292" />
             <SolidColorBrush x:Key="BrushOnDanger" Color="#FFFFFF" />
 
             <!-- Semantic: info (uses the brand secondary) -->
             <SolidColorBrush x:Key="BrushInfo" Color="#4A90C8" />
             <SolidColorBrush x:Key="BrushInfoSubtle" Color="#EAF3FB" />
             <SolidColorBrush x:Key="BrushInfoText" Color="#1F5A8A" />
-            <SolidColorBrush x:Key="BrushInfoBorder" Color="#B7D6F0" />
+            <SolidColorBrush x:Key="BrushInfoBorder" Color="#8BBBE3" />
 
             <!-- Semantic: disabled -->
             <SolidColorBrush x:Key="BrushDisabled" Color="#EDF1F5" />
             <SolidColorBrush x:Key="BrushDisabledText" Color="#9AA8B6" />
-            <SolidColorBrush x:Key="BrushDisabledBorder" Color="#DDE4EB" />
+            <SolidColorBrush x:Key="BrushDisabledBorder" Color="#C5D0DB" />
 
             <!-- Neutral tag -->
             <SolidColorBrush x:Key="BrushNeutralSubtle" Color="#EDF1F5" />
