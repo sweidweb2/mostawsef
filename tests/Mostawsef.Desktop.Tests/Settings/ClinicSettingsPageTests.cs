@@ -142,6 +142,43 @@ public class ClinicSettingsPageTests : UiTestBase
         return app;
     }
 
+    [AvaloniaFact]
+    public async Task Check_for_update_forces_a_fresh_check_and_shows_the_found_version()
+    {
+        using var app = AdminWithSettings();
+        app.Updates.Error = null;
+        app.Updates.RespondWithSetup("99.0.0", System.Text.Encoding.UTF8.GetBytes("setup"));
+        var (page, window) = await ShowPage(app);
+        var checker = app.Get<Mostawsef.Desktop.Services.Updates.UpdateChecker>();
+        await checker.CheckNowAsync(force: true); // the automatic check just ran; a plain check would now be skipped
+        var before = app.Updates.RequestCount;
+
+        await page.CheckForUpdateCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(before + 1, app.Updates.RequestCount);
+        Assert.True(checker.IsAvailable);
+        Assert.Contains(
+            window.GetVisualDescendants().OfType<Toast>().Select(t => t.Message),
+            m => m!.Contains("99.0.0", StringComparison.Ordinal));
+        Assert.True(page.CheckForUpdateCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public async Task Check_for_update_shows_an_error_when_the_feed_cannot_be_read()
+    {
+        using var app = AdminWithSettings();
+        app.Updates.FailWithNetworkError();
+        var (page, window) = await ShowPage(app);
+
+        await page.CheckForUpdateCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains(
+            window.GetVisualDescendants().OfType<Toast>().Select(t => t.Message),
+            m => m!.StartsWith("Could not check for updates.", StringComparison.Ordinal));
+    }
+
     private static async Task<(ClinicSettingsViewModel Page, Window Window)> ShowPage(TestServices app)
     {
         var page = app.Get<ClinicSettingsViewModel>();

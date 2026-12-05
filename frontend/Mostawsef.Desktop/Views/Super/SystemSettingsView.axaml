@@ -35,15 +35,15 @@
                 </ui:LoadingOverlay>
             </ui:Card>
 
-            <ui:Card Name="UpdatesCard" Title="{l:Tr SystemSettings.UpdatesTitle}">
+            <ui:Card Name="UpdatesCard" Title="{l:Tr Update.CardTitle}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource GapGrid}">
                     <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
-                               Text="{l:Tr SystemSettings.UpdatesDescription}" />
+                               Text="{l:Tr Update.CardDescription}" />
                     <Button Name="CheckForUpdateButton" Grid.Column="1" Classes="secondary" VerticalAlignment="Center"
                             Command="{Binding CheckForUpdateCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapControls}">
                             <PathIcon Data="{StaticResource IconRefresh}" />
-                            <TextBlock Text="{l:Tr SystemSettings.CheckForUpdate}" />
+                            <TextBlock Text="{l:Tr Update.CheckButton}" />
                         </StackPanel>
                     </Button>
                 </Grid>

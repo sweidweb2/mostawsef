@@ -533,12 +533,12 @@
   <data name="SystemSettings.ResetConfirm" xml:space="preserve"><value>سيؤدي هذا إلى حذف جميع المرضى والطلبات والمدفوعات والتحاليل وسجلات النشاط وأخطاء النظام نهائيًا. تبقى حسابات المستخدمين والإعدادات فقط. خذ نسخة احتياطية أولًا إذا كنت قد تحتاج هذه البيانات.</value></data>
   <data name="SystemSettings.ResetDone" xml:space="preserve"><value>تمت إعادة تعيين قاعدة البيانات: حُذف {0} مريض و{1} طلب و{2} تحليل و{3} سجل.</value></data>
   <data name="SystemSettings.ResetFailed" xml:space="preserve"><value>تعذرت إعادة تعيين قاعدة البيانات. لم يُحذف أي شيء.</value></data>
-  <data name="SystemSettings.UpdatesTitle" xml:space="preserve"><value>التحديثات</value></data>
-  <data name="SystemSettings.UpdatesDescription" xml:space="preserve"><value>ابحث عن إصدار جديد على GitHub الآن بدل انتظار الفحص التلقائي.</value></data>
-  <data name="SystemSettings.CheckForUpdate" xml:space="preserve"><value>التحقق من التحديثات</value></data>
-  <data name="SystemSettings.UpdateFound" xml:space="preserve"><value>الإصدار {0} متاح. استخدم الشريط في الأعلى لتثبيته.</value></data>
-  <data name="SystemSettings.UpdateUpToDate" xml:space="preserve"><value>لديك أحدث إصدار بالفعل.</value></data>
-  <data name="SystemSettings.UpdateCheckFailed" xml:space="preserve"><value>تعذر التحقق من التحديثات. تحقق من اتصال الإنترنت وحاول مرة أخرى.</value></data>
+  <data name="Update.CardTitle" xml:space="preserve"><value>التحديثات</value></data>
+  <data name="Update.CardDescription" xml:space="preserve"><value>ابحث عن إصدار جديد على GitHub الآن بدل انتظار الفحص التلقائي.</value></data>
+  <data name="Update.CheckButton" xml:space="preserve"><value>التحقق من التحديثات</value></data>
+  <data name="Update.CheckFound" xml:space="preserve"><value>الإصدار {0} متاح. استخدم الشريط في الأعلى لتثبيته.</value></data>
+  <data name="Update.CheckUpToDate" xml:space="preserve"><value>لديك أحدث إصدار بالفعل.</value></data>
+  <data name="Update.CheckFailed" xml:space="preserve"><value>تعذر التحقق من التحديثات. تحقق من اتصال الإنترنت وحاول مرة أخرى.</value></data>
   <data name="SuperDashboard.Revenue" xml:space="preserve"><value>الإيرادات</value></data>
   <data name="SuperDashboard.Outstanding" xml:space="preserve"><value>المبالغ المستحقة</value></data>
   <data name="SuperDashboard.ActiveUsers" xml:space="preserve"><value>{0} نشط</value></data>

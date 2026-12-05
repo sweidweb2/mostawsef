@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mostawsef.Desktop.Services.Local;
+using Mostawsef.Desktop.Services.Ui;
 
 namespace Mostawsef.Desktop.Services.Updates;
 
@@ -176,6 +177,26 @@ public sealed partial class UpdateChecker : ObservableObject, IDisposable
         {
             // Offline, connection dropped, or an HTML error page instead of JSON: no update to show.
             return UpdateCheckResult.Failed;
+        }
+    }
+
+    /// <summary>
+    /// Manual "Check for updates" (settings pages): forces a fresh check and tells the user the outcome in a toast.
+    /// A found update also shows the portal banner.
+    /// </summary>
+    public async Task CheckAndNotifyAsync(IToastService toasts, CancellationToken cancellationToken = default)
+    {
+        switch (await CheckNowAsync(force: true, cancellationToken))
+        {
+            case UpdateCheckResult.Available:
+                toasts.Success(_localization.Format("Update.CheckFound", AvailableVersion));
+                break;
+            case UpdateCheckResult.UpToDate:
+                toasts.Success(_localization.Get("Update.CheckUpToDate"));
+                break;
+            default:
+                toasts.Error(_localization.Get("Update.CheckFailed"));
+                break;
         }
     }
 

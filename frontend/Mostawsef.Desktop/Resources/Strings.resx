@@ -534,12 +534,12 @@
   <data name="SystemSettings.ResetConfirm" xml:space="preserve"><value>This permanently deletes all patients, orders, payments, lab tests, activity logs and system errors. Only user accounts and settings are kept. Take a backup first if you may need this data.</value></data>
   <data name="SystemSettings.ResetDone" xml:space="preserve"><value>Database reset: {0} patients, {1} orders, {2} lab tests and {3} log records deleted.</value></data>
   <data name="SystemSettings.ResetFailed" xml:space="preserve"><value>The database could not be reset. Nothing was deleted.</value></data>
-  <data name="SystemSettings.UpdatesTitle" xml:space="preserve"><value>Updates</value></data>
-  <data name="SystemSettings.UpdatesDescription" xml:space="preserve"><value>Look for a new version on GitHub now instead of waiting for the automatic check.</value></data>
-  <data name="SystemSettings.CheckForUpdate" xml:space="preserve"><value>Check for updates</value></data>
-  <data name="SystemSettings.UpdateFound" xml:space="preserve"><value>Version {0} is available. Use the banner at the top to install it.</value></data>
-  <data name="SystemSettings.UpdateUpToDate" xml:space="preserve"><value>You already have the latest version.</value></data>
-  <data name="SystemSettings.UpdateCheckFailed" xml:space="preserve"><value>Could not check for updates. Check the internet connection and try again.</value></data>
+  <data name="Update.CardTitle" xml:space="preserve"><value>Updates</value></data>
+  <data name="Update.CardDescription" xml:space="preserve"><value>Look for a new version on GitHub now instead of waiting for the automatic check.</value></data>
+  <data name="Update.CheckButton" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Update.CheckFound" xml:space="preserve"><value>Version {0} is available. Use the banner at the top to install it.</value></data>
+  <data name="Update.CheckUpToDate" xml:space="preserve"><value>You already have the latest version.</value></data>
+  <data name="Update.CheckFailed" xml:space="preserve"><value>Could not check for updates. Check the internet connection and try again.</value></data>
   <data name="SuperDashboard.Revenue" xml:space="preserve"><value>Revenue</value></data>
   <data name="SuperDashboard.Outstanding" xml:space="preserve"><value>Outstanding balance</value></data>
   <data name="SuperDashboard.ActiveUsers" xml:space="preserve"><value>{0} active</value></data>

@@ -93,19 +93,7 @@ public partial class SystemSettingsViewModel(
         IsCheckingForUpdate = true;
         try
         {
-            var result = await updates.CheckNowAsync(force: true);
-            switch (result)
-            {
-                case UpdateCheckResult.Available:
-                    toasts.Success(localization.Format("SystemSettings.UpdateFound", updates.AvailableVersion));
-                    break;
-                case UpdateCheckResult.UpToDate:
-                    toasts.Success(localization.Get("SystemSettings.UpdateUpToDate"));
-                    break;
-                default:
-                    toasts.Error(localization.Get("SystemSettings.UpdateCheckFailed"));
-                    break;
-            }
+            await updates.CheckAndNotifyAsync(toasts);
         }
         finally
         {

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Mostawsef.Desktop.Services.Api;
 using Mostawsef.Desktop.Services.Local;
 using Mostawsef.Desktop.Services.Ui;
+using Mostawsef.Desktop.Services.Updates;
 using Mostawsef.Desktop.ViewModels.Shell;
 
 namespace Mostawsef.Desktop.ViewModels.Admin;
@@ -14,7 +15,8 @@ public partial class ClinicSettingsViewModel(
     ClinicSettingsApi api,
     IDialogService dialogs,
     IToastService toasts,
-    LocalizationService localization) : ViewModelBase, ILoadablePage
+    LocalizationService localization,
+    UpdateChecker updates) : ViewModelBase, ILoadablePage
 {
     private bool _loaded;
 
@@ -25,6 +27,11 @@ public partial class ClinicSettingsViewModel(
 
     [ObservableProperty]
     public partial bool HasLoadError { get; private set; }
+
+    /// <summary>A manual update check is running: its button is disabled.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdateCommand))]
+    public partial bool IsCheckingForUpdate { get; private set; }
 
     public async Task ActivateAsync()
     {
@@ -60,6 +67,23 @@ public partial class ClinicSettingsViewModel(
             toasts.Success(localization.Get("Settings.Saved"));
         }
     }
+
+    /// <summary>Reads the GitHub feed now (ignores the 6-hour limit). A found update shows the portal banner.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdate))]
+    private async Task CheckForUpdateAsync()
+    {
+        IsCheckingForUpdate = true;
+        try
+        {
+            await updates.CheckAndNotifyAsync(toasts);
+        }
+        finally
+        {
+            IsCheckingForUpdate = false;
+        }
+    }
+
+    private bool CanCheckForUpdate() => !IsCheckingForUpdate;
 
     private async Task LoadAsync(bool force = false)
     {
