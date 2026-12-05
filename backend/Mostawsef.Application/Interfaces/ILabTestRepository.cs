@@ -28,9 +28,9 @@ public interface ILabTestRepository
     Task<HashSet<string>> FindExistingSearchNamesAsync(
         IReadOnlyCollection<string> searchNames, CancellationToken cancellationToken);
 
-    /// <summary>Tracked tests with these SearchNames (for import updates). Empty input returns an empty list.</summary>
-    Task<IReadOnlyList<LabTest>> GetTrackedBySearchNamesAsync(
-        IReadOnlyCollection<string> searchNames, CancellationToken cancellationToken);
+    /// <summary>Tracked tests whose SearchName or Code is in the given lists (for import matching). Empty input returns an empty list.</summary>
+    Task<IReadOnlyList<LabTest>> GetTrackedForImportAsync(
+        IReadOnlyCollection<string> searchNames, IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
 
     /// <summary>Codes that already exist (for import code generation). Empty input returns an empty set.</summary>
     Task<HashSet<string>> FindExistingCodesAsync(

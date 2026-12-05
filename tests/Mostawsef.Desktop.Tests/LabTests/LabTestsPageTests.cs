@@ -174,7 +174,7 @@ public class LabTestsPageTests : UiTestBase
         app.SignInAs(Roles.Admin);
         app.Api.OnGet(TestsPath, new PagedResult<LabTestDto>([Cbc], 1, 40, 1));
         app.Api.On(HttpMethod.Post, $"{TestsPath}/import", _ =>
-            FakeApiHandler.Json(new ImportLabTestsResult(2, 1, 1)));
+            FakeApiHandler.Json(new ImportLabTestsResult(2, 1, 1, 3)));
         var (page, window) = await ShowPage(app);
         var importFile = Path.Combine(app.DownloadsFolder, "tests.csv");
         Directory.CreateDirectory(app.DownloadsFolder);
@@ -188,8 +188,28 @@ public class LabTestsPageTests : UiTestBase
         Assert.Equal(["Import lab tests"], app.OpenPickerTitles);
         Assert.Single(app.Api.RequestsTo(HttpMethod.Post, $"{TestsPath}/import"));
         Assert.True(app.Api.RequestsTo(HttpMethod.Get, TestsPath).Count() > listRequests);
-        Assert.Contains("Imported 2 tests. Updated 1. Skipped 1 rows.", Toasts(window));
+        Assert.Contains("Imported 2 tests. Updated 1. Unchanged 3. Skipped 1 rows.", Toasts(window));
         Assert.False(page.IsImporting);
+    }
+
+    [AvaloniaFact]
+    public async Task Import_of_an_unchanged_file_toasts_that_everything_is_up_to_date()
+    {
+        using var app = new TestServices();
+        app.SignInAs(Roles.Admin);
+        app.Api.OnGet(TestsPath, new PagedResult<LabTestDto>([Cbc], 1, 40, 1));
+        app.Api.On(HttpMethod.Post, $"{TestsPath}/import", _ =>
+            FakeApiHandler.Json(new ImportLabTestsResult(0, 0, 1, 4)));
+        var (page, window) = await ShowPage(app);
+        var importFile = Path.Combine(app.DownloadsFolder, "tests.csv");
+        Directory.CreateDirectory(app.DownloadsFolder);
+        await File.WriteAllTextAsync(importFile, "Name,Price,Code\nA,$1.00,A1\n");
+        app.PickedOpenPath = importFile;
+
+        await page.ImportCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("Nothing to change: 4 tests are already up to date. Skipped 1 rows.", Toasts(window));
     }
 
     [AvaloniaFact]
@@ -286,12 +306,10 @@ public class LabTestsPageTests : UiTestBase
         await page.DownloadTemplateCommand.ExecuteAsync(null);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal([LabTestImportCsv.FileName], app.SaveSuggestions);
+        Assert.Equal([LabTestImportTemplate.FileName], app.SaveSuggestions);
         Assert.Empty(app.Api.RequestsTo(HttpMethod.Get, $"{TestsPath}/import-template"));
         Assert.True(File.Exists(app.PickedSavePath));
-        var text = await File.ReadAllTextAsync(app.PickedSavePath);
-        Assert.Contains("Name,Price", text);
-        Assert.Contains("$12.00", text);
+        Assert.Equal(LabTestImportTemplate.CreateXlsx(), await File.ReadAllBytesAsync(app.PickedSavePath));
         Assert.Contains(app.PickedSavePath, Toasts(window).Single()!);
     }
 
