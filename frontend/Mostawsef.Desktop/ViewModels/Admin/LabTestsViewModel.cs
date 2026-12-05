@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -222,7 +221,7 @@ public partial class LabTestsViewModel : NumberedListViewModel<LabTestDto>
 
     private bool CanDownloadTemplate() => !IsImporting && !IsExporting;
 
-    /// <summary>Picks a CSV or Excel Name+Price file, uploads it, reloads the list, and toasts the counts.</summary>
+    /// <summary>Picks a CSV or Excel Name/Price/Code file, uploads it, reloads the list, and toasts the counts.</summary>
     [RelayCommand(CanExecute = nameof(CanImport))]
     private async Task ImportAsync()
     {
@@ -280,7 +279,11 @@ public partial class LabTestsViewModel : NumberedListViewModel<LabTestDto>
             if (imported.Imported > 0 || imported.Updated > 0)
             {
                 Toasts.Success(Localization.Format(
-                    "LabTests.ImportDone", imported.Imported, imported.Updated, imported.Skipped));
+                    "LabTests.ImportDone", imported.Imported, imported.Updated, imported.Skipped, imported.Unchanged));
+            }
+            else if (imported.Unchanged > 0)
+            {
+                Toasts.Success(Localization.Format("LabTests.ImportUpToDate", imported.Unchanged, imported.Skipped));
             }
             else if (imported.Skipped > 0)
             {
@@ -302,14 +305,14 @@ public partial class LabTestsViewModel : NumberedListViewModel<LabTestDto>
         }
     }
 
-    /// <summary>Writes the CSV import template (Excel opens it) to a path the user chooses — no API call.</summary>
+    /// <summary>Writes the Excel import template (Name and Code columns as Text) to a path the user chooses — no API call.</summary>
     [RelayCommand(CanExecute = nameof(CanDownloadTemplate))]
     private async Task DownloadTemplateAsync()
     {
         string? path;
         try
         {
-            path = await _pickSavePath(LabTestImportCsv.FileName, Localization.Get("LabTests.TemplateSaveTitle"));
+            path = await _pickSavePath(LabTestImportTemplate.FileName, Localization.Get("LabTests.TemplateSaveTitle"));
         }
         catch (Exception ex)
         {
@@ -326,12 +329,7 @@ public partial class LabTestsViewModel : NumberedListViewModel<LabTestDto>
         IsImporting = true;
         try
         {
-            var bom = Encoding.UTF8.GetPreamble();
-            var body = Encoding.UTF8.GetBytes(LabTestImportCsv.Content);
-            var bytes = new byte[bom.Length + body.Length];
-            bom.CopyTo(bytes, 0);
-            body.CopyTo(bytes, bom.Length);
-            await File.WriteAllBytesAsync(path, bytes);
+            await File.WriteAllBytesAsync(path, LabTestImportTemplate.CreateXlsx());
             Toasts.Success(Localization.Format("LabTests.TemplateSaved", path));
         }
         catch (Exception ex)

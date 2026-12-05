@@ -27,8 +27,10 @@ public interface ILabTestService
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Imports Name/Price rows from a CSV or Excel stream. Matching names update the existing lab cost
-    /// (code and active stay); bad rows and later duplicates in the same file are skipped.
+    /// Imports Name/Price/optional Code rows from a CSV or Excel stream. A row matching an existing test by code or
+    /// name updates it (an empty code keeps the test's code; active stays); a test already equal to the row is not touched;
+    /// new tests without a code get a generated one.
+    /// Bad rows, later duplicates in the same file, and rows whose code and name belong to two different tests are skipped.
     /// </summary>
     Task<ImportLabTestsResult> ImportAsync(Stream stream, string? fileName, CancellationToken cancellationToken);
 }
@@ -102,16 +104,57 @@ public class LabTestService(ILabTestRepository tests, IActivityLogger activity) 
     public async Task<ImportLabTestsResult> ImportAsync(Stream stream, string? fileName, CancellationToken cancellationToken)
     {
         var rawRows = LabTestImportFile.ReadRows(stream, fileName);
+        var (rows, badRows) = ValidateImportRows(rawRows);
+
+        // Everything is saved in one SaveChanges; if a concurrent write wins a unique index, start over from the database.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                var (imported, updated, unchanged, conflicts) = await ApplyImportAsync(rows, cancellationToken);
+                var skipped = badRows + conflicts;
+                if (imported == 0 && updated == 0)
+                {
+                    return new ImportLabTestsResult(0, 0, skipped, unchanged);
+                }
+
+                await activity.LogAsync(
+                    new ActivityEntry(ActivityActions.LabTestsImported, ActivityModules.LabTests, "Imported lab tests")
+                    {
+                        Details = new { Imported = imported, Updated = updated, Unchanged = unchanged, Skipped = skipped },
+                    },
+                    cancellationToken);
+
+                return new ImportLabTestsResult(imported, updated, skipped, unchanged);
+            }
+            catch (AppException ex) when (ex.Kind == AppErrorKind.Conflict && ex.Code == ErrorCodes.Taken)
+            {
+                tests.DiscardChanges();
+            }
+        }
+
+        throw AppException.Conflict(ErrorCodes.Taken);
+    }
+
+    /// <summary>
+    /// Drops rows with a missing/too-long name, a bad price, a too-long code, or a name/code already used by an
+    /// earlier row of the same file. Code is optional (null when the cell is empty).
+    /// </summary>
+    private static (List<ImportRow> Rows, int Skipped) ValidateImportRows(List<LabTestImportRawRow> rawRows)
+    {
         var skipped = 0;
-        var candidates = new List<(int Row, string Name, string SearchName, long LabCost)>(rawRows.Count);
+        var rows = new List<ImportRow>(rawRows.Count);
         var namesInFile = new HashSet<string>(StringComparer.Ordinal);
+        var codesInFile = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var row in rawRows)
         {
             var name = row.Name?.Trim() ?? string.Empty;
             var priceText = row.PriceText?.Trim() ?? string.Empty;
+            var code = string.IsNullOrWhiteSpace(row.Code) ? null : LabTest.NormalizeCode(row.Code);
             if (name.Length == 0 || priceText.Length == 0
                 || name.Length > LabTestRules.NameMaxLength
+                || code is { Length: > LabTestRules.CodeMaxLength }
                 || !LabTestImportFile.TryParsePrice(priceText, out var labCost))
             {
                 skipped++;
@@ -119,136 +162,104 @@ public class LabTestService(ILabTestRepository tests, IActivityLogger activity) 
             }
 
             var searchName = SearchText.Normalize(name);
-            if (!namesInFile.Add(searchName))
+            if (namesInFile.Contains(searchName) || (code is not null && codesInFile.Contains(code)))
             {
                 skipped++;
                 continue;
             }
 
-            candidates.Add((row.RowNumber, name, searchName, labCost));
+            namesInFile.Add(searchName);
+            if (code is not null)
+            {
+                codesInFile.Add(code);
+            }
+
+            rows.Add(new ImportRow(name, searchName, code, labCost));
         }
 
-        var existing = await tests.GetTrackedBySearchNamesAsync(
-            candidates.Select(c => c.SearchName).ToList(), cancellationToken);
-        var bySearchName = existing.ToDictionary(t => t.SearchName, StringComparer.Ordinal);
+        return (rows, skipped);
+    }
 
-        var toCreate = new List<(int Row, string Name, string SearchName, long LabCost)>(candidates.Count);
+    /// <summary>
+    /// Matches each row to an existing test by code (when given) or name. A match is updated: name and lab cost from
+    /// the file, code from the file or kept when the cell is empty, active unchanged. Other rows are created, with a
+    /// generated code when the cell is empty. A match whose code, name and price already equal the row is left alone
+    /// (counted as unchanged), so re-importing the same file writes nothing. A row whose code and name point at two
+    /// different tests, or at a test an earlier row already matched, is skipped.
+    /// </summary>
+    private async Task<(int Imported, int Updated, int Unchanged, int Skipped)> ApplyImportAsync(
+        List<ImportRow> rows, CancellationToken cancellationToken)
+    {
+        var fileCodes = rows.Where(r => r.Code is not null).Select(r => r.Code!).ToList();
+        var existing = await tests.GetTrackedForImportAsync(
+            rows.Select(r => r.SearchName).ToList(), fileCodes, cancellationToken);
+        var byName = existing.ToDictionary(t => t.SearchName, StringComparer.Ordinal);
+        var byCode = existing.ToDictionary(t => t.Code, StringComparer.Ordinal);
+
+        var matched = new HashSet<Guid>();
+        var toCreate = new List<ImportRow>(rows.Count);
         var updated = 0;
-        foreach (var candidate in candidates)
+        var unchanged = 0;
+        var skipped = 0;
+        foreach (var row in rows)
         {
-            if (bySearchName.TryGetValue(candidate.SearchName, out var test))
+            var codeMatch = row.Code is not null ? byCode.GetValueOrDefault(row.Code) : null;
+            var nameMatch = byName.GetValueOrDefault(row.SearchName);
+            if (codeMatch is not null && nameMatch is not null && codeMatch.Id != nameMatch.Id)
             {
-                ApplyImportUpdate(test, candidate.Name, candidate.SearchName, candidate.LabCost);
-                updated++;
+                skipped++;
+                continue;
             }
-            else
+
+            if ((codeMatch ?? nameMatch) is not { } test)
             {
-                toCreate.Add(candidate);
+                toCreate.Add(row);
+                continue;
             }
+
+            if (!matched.Add(test.Id))
+            {
+                skipped++;
+                continue;
+            }
+
+            var code = row.Code ?? test.Code;
+            if (code == test.Code && row.Name == test.Name && row.LabCost == test.LabCost)
+            {
+                unchanged++;
+                continue;
+            }
+
+            test.Update(code, row.Name, row.SearchName, row.LabCost, test.IsActive);
+            updated++;
         }
 
-        if (updated > 0)
+        var needCodes = toCreate.Count(r => r.Code is null);
+        var generated = needCodes > 0
+            ? await AllocateCodesAsync(needCodes, fileCodes, cancellationToken)
+            : [];
+        var next = 0;
+        var entities = new List<LabTest>(toCreate.Count);
+        foreach (var row in toCreate)
+        {
+            entities.Add(new LabTest(row.Code ?? generated[next++], row.Name, row.SearchName, row.LabCost));
+        }
+
+        tests.AddRange(entities);
+        if (entities.Count > 0 || updated > 0)
         {
             await tests.SaveChangesAsync(cancellationToken);
         }
 
-        var imported = 0;
-        if (toCreate.Count > 0)
-        {
-            imported = await SaveImportAsync(
-                toCreate,
-                onUpdated: count => updated += count,
-                cancellationToken);
-        }
-
-        if (imported == 0 && updated == 0)
-        {
-            return new ImportLabTestsResult(0, 0, skipped);
-        }
-
-        await activity.LogAsync(
-            new ActivityEntry(ActivityActions.LabTestsImported, ActivityModules.LabTests, "Imported lab tests")
-            {
-                Details = new { Imported = imported, Updated = updated, Skipped = skipped },
-            },
-            cancellationToken);
-
-        return new ImportLabTestsResult(imported, updated, skipped);
+        return (entities.Count, updated, unchanged, skipped);
     }
 
-    /// <summary>
-    /// Inserts new rows. On a unique-index race for a name, updates that existing test instead; code collisions retry.
-    /// </summary>
-    private async Task<int> SaveImportAsync(
-        List<(int Row, string Name, string SearchName, long LabCost)> accepted,
-        Action<int> onUpdated,
-        CancellationToken cancellationToken)
-    {
-        var created = 0;
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            if (accepted.Count == 0)
-            {
-                return created;
-            }
-
-            var codes = await AllocateCodesAsync(accepted.Count, cancellationToken);
-            var entities = new List<LabTest>(accepted.Count);
-            for (var i = 0; i < accepted.Count; i++)
-            {
-                var row = accepted[i];
-                entities.Add(new LabTest(codes[i], row.Name, row.SearchName, row.LabCost));
-            }
-
-            tests.AddRange(entities);
-            try
-            {
-                await tests.SaveChangesAsync(cancellationToken);
-                return created + entities.Count;
-            }
-            catch (AppException ex) when (ex.Kind == AppErrorKind.Conflict && ex.Code == ErrorCodes.Taken)
-            {
-                tests.DiscardChanges();
-                var taken = await tests.GetTrackedBySearchNamesAsync(
-                    accepted.Select(a => a.SearchName).ToList(), cancellationToken);
-                var bySearchName = taken.ToDictionary(t => t.SearchName, StringComparer.Ordinal);
-                var remaining = new List<(int Row, string Name, string SearchName, long LabCost)>(accepted.Count);
-                var racedUpdates = 0;
-                foreach (var row in accepted)
-                {
-                    if (bySearchName.TryGetValue(row.SearchName, out var test))
-                    {
-                        ApplyImportUpdate(test, row.Name, row.SearchName, row.LabCost);
-                        racedUpdates++;
-                    }
-                    else
-                    {
-                        // Name still free → likely a generated-code collision; retry with new codes.
-                        remaining.Add(row);
-                    }
-                }
-
-                if (racedUpdates > 0)
-                {
-                    await tests.SaveChangesAsync(cancellationToken);
-                    onUpdated(racedUpdates);
-                }
-
-                accepted = remaining;
-            }
-        }
-
-        throw AppException.Conflict(ErrorCodes.Taken);
-    }
-
-    private static void ApplyImportUpdate(LabTest test, string name, string searchName, long labCost) =>
-        test.Update(test.Code, name, searchName, labCost, test.IsActive);
-
-    private async Task<IReadOnlyList<string>> AllocateCodesAsync(int count, CancellationToken cancellationToken)
+    /// <summary>Random codes that are not in the database and not in <paramref name="reservedCodes"/> (codes from the file).</summary>
+    private async Task<IReadOnlyList<string>> AllocateCodesAsync(
+        int count, IReadOnlyCollection<string> reservedCodes, CancellationToken cancellationToken)
     {
         var codes = new List<string>(count);
-        var reserved = new HashSet<string>(StringComparer.Ordinal);
-        // A few extras cover rare collisions with existing codes without another round trip.
+        var reserved = new HashSet<string>(reservedCodes, StringComparer.Ordinal);
         while (codes.Count < count)
         {
             var batch = new List<string>(count - codes.Count);
@@ -267,14 +278,6 @@ public class LabTestService(ILabTestRepository tests, IActivityLogger activity) 
                 if (!taken.Contains(code))
                 {
                     codes.Add(code);
-                    if (codes.Count == count)
-                    {
-                        break;
-                    }
-                }
-                else
-                {
-                    reserved.Remove(code);
                 }
             }
         }
@@ -342,4 +345,6 @@ public class LabTestService(ILabTestRepository tests, IActivityLogger activity) 
 
     private static LabTestDto ToDto(LabTest t) => new(
         t.Id, t.Code, t.Name, t.LabCost, t.IsActive, t.CreatedAt, t.UpdatedAt, t.UpdatedBy, t.Version);
+
+    private sealed record ImportRow(string Name, string SearchName, string? Code, long LabCost);
 }

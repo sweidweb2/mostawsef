@@ -20,7 +20,7 @@ public static class SaveFilePicker
     public static string DownloadsFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
-    /// <summary>Asks where to save <paramref name="suggestedFileName"/>; the type filter follows its extension (.pdf, .csv, .json, .sql, .zip).</summary>
+    /// <summary>Asks where to save <paramref name="suggestedFileName"/>; the type filter follows its extension (.pdf, .csv, .xlsx, .json, .sql, .zip).</summary>
     public static async Task<string?> PickAsync(string suggestedFileName, string title)
     {
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
@@ -47,6 +47,11 @@ public static class SaveFilePicker
     {
         "pdf" => FilePickerFileTypes.Pdf,
         "csv" => new FilePickerFileType("CSV") { Patterns = ["*.csv"], MimeTypes = ["text/csv"] },
+        "xlsx" => new FilePickerFileType("Excel")
+        {
+            Patterns = ["*.xlsx"],
+            MimeTypes = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+        },
         "json" => new FilePickerFileType("JSON") { Patterns = ["*.json"], MimeTypes = ["application/json"] },
         "zip" => new FilePickerFileType("ZIP") { Patterns = ["*.zip"], MimeTypes = ["application/zip"] },
         "sql" => new FilePickerFileType("SQL") { Patterns = ["*.sql"], MimeTypes = ["application/sql"] },

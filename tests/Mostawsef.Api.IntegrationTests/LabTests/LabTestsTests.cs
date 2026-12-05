@@ -228,17 +228,178 @@ public class LabTestsTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Import_from_csv_template_round_trips_the_sample_row()
+    public async Task Import_from_the_excel_template_round_trips_the_sample_row()
     {
         var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(LabTestImportTemplate.CreateXlsx()), "file", LabTestImportTemplate.FileName);
 
-        var response = await admin.PostAsync($"{Url}/import", ImportFile(LabTestImportCsv.Content, LabTestImportCsv.FileName), Ct);
+        var response = await admin.PostAsync($"{Url}/import", form, Ct);
         var result = await response.Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1, result!.Imported);
         var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search=Complete%20blood%20count&pageSize=100");
-        Assert.Contains(page.Items, t => t.Name == "Complete blood count" && t.LabCost == 1200);
+        Assert.Contains(page.Items, t => t.Name == "Complete blood count" && t.LabCost == 1200 && t.Code == "CBC");
+    }
+
+    [Fact]
+    public async Task Excel_template_formats_name_and_code_as_text_so_leading_zeros_survive()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var name = $"Leading zero {Guid.NewGuid():N}";
+        var code = "00" + Random.Shared.Next(100_000, 999_999).ToString(CultureInfo.InvariantCulture);
+        using var template = new MemoryStream(LabTestImportTemplate.CreateXlsx());
+        using var workbook = new XLWorkbook(template);
+        var sheet = workbook.Worksheets.First();
+        Assert.Equal(["Name", "Price", "Code"], new[] { sheet.Cell("A1").GetText(), sheet.Cell("B1").GetText(), sheet.Cell("C1").GetText() });
+        // Text format (49) on the whole column: what the user types in a new row stays text in Excel.
+        Assert.Equal(49, sheet.Column(1).Style.NumberFormat.NumberFormatId);
+        Assert.Equal(49, sheet.Column(3).Style.NumberFormat.NumberFormatId);
+        Assert.Equal(49, sheet.Cell("C3").Style.NumberFormat.NumberFormatId);
+        sheet.Cell("A3").Value = name;
+        sheet.Cell("B3").Value = 4;
+        sheet.Cell("C3").Value = code;
+        using var buffer = new MemoryStream();
+        workbook.SaveAs(buffer);
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(buffer.ToArray()), "file", LabTestImportTemplate.FileName);
+
+        var response = await admin.PostAsync($"{Url}/import", form, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(name)}");
+        Assert.Equal((code, 400L), (Assert.Single(page.Items).Code, page.Items[0].LabCost));
+    }
+
+    [Fact]
+    public async Task Import_leaves_tests_with_the_same_code_name_and_price_untouched()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var same = await CreateAsync(admin);
+        var newPrice = await CreateAsync(admin);
+        var csv =
+            "Name,Price,Code\r\n" +
+            $"{same.Name},$60.00,{same.Code}\r\n" +
+            $"{newPrice.Name},$61.00,{newPrice.Code}\r\n";
+
+        var first = await (await admin.PostAsync($"{Url}/import", ImportFile(csv), Ct)).Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
+        var again = await (await admin.PostAsync($"{Url}/import", ImportFile(csv), Ct)).Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
+
+        Assert.Equal(new ImportLabTestsResult(0, 1, 0, 1), first);
+        Assert.Equal(new ImportLabTestsResult(0, 0, 0, 2), again);
+        var reread = await admin.GetJsonAsync<LabTestDto>($"{Url}/{same.Id}");
+        Assert.Equal((same.Version, same.UpdatedAt), (reread.Version, reread.UpdatedAt));
+        var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(same.Name)}&pageSize=100");
+        Assert.Single(page.Items, t => t.Name == same.Name);
+        Assert.Equal(6100, (await admin.GetJsonAsync<LabTestDto>($"{Url}/{newPrice.Id}")).LabCost);
+    }
+
+    [Fact]
+    public async Task Import_uses_codes_from_the_file_and_generates_a_code_only_when_the_cell_is_empty()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var withCode = $"With code {Guid.NewGuid():N}";
+        var withoutCode = $"Without code {Guid.NewGuid():N}";
+        var code = UniqueCode();
+        var csv =
+            "Name,Price,Code\r\n" +
+            $"{withCode},$1.00,  {code.ToLowerInvariant()} \r\n" +
+            $"{withoutCode},$2.00,\r\n";
+
+        var response = await admin.PostAsync($"{Url}/import", ImportFile(csv), Ct);
+        var result = await response.Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((2, 0, 0), (result!.Imported, result.Updated, result.Skipped));
+        var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(withCode)}");
+        Assert.Equal(code, Assert.Single(page.Items).Code);
+        page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(withoutCode)}");
+        var generated = Assert.Single(page.Items).Code;
+        Assert.Equal(8, generated.Length);
+        Assert.Matches("^[A-Z0-9]+$", generated);
+    }
+
+    [Fact]
+    public async Task Import_matches_existing_tests_by_code_or_name_and_keeps_the_code_when_the_cell_is_empty()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var byCode = await CreateAsync(admin);
+        var byNameNewCode = await CreateAsync(admin);
+        var byNameNoCode = await CreateAsync(admin);
+        var renamed = $"Renamed {Guid.NewGuid():N}";
+        var newCode = UniqueCode();
+        var csv =
+            "Name,Price,Code\r\n" +
+            $"{renamed},$1.00,{byCode.Code}\r\n" +
+            $"{byNameNewCode.Name},$2.00,{newCode}\r\n" +
+            $"{byNameNoCode.Name},$3.00,\r\n";
+
+        var response = await admin.PostAsync($"{Url}/import", ImportFile(csv), Ct);
+        var result = await response.Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((0, 3, 0), (result!.Imported, result.Updated, result.Skipped));
+        var first = await admin.GetJsonAsync<LabTestDto>($"{Url}/{byCode.Id}");
+        Assert.Equal((byCode.Code, renamed, 100L), (first.Code, first.Name, first.LabCost));
+        var second = await admin.GetJsonAsync<LabTestDto>($"{Url}/{byNameNewCode.Id}");
+        Assert.Equal((newCode, byNameNewCode.Name, 200L), (second.Code, second.Name, second.LabCost));
+        var third = await admin.GetJsonAsync<LabTestDto>($"{Url}/{byNameNoCode.Id}");
+        Assert.Equal((byNameNoCode.Code, 300L), (third.Code, third.LabCost));
+    }
+
+    [Fact]
+    public async Task Import_skips_bad_codes_repeated_codes_and_rows_whose_code_and_name_belong_to_different_tests()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var a = await CreateAsync(admin);
+        var b = await CreateAsync(admin);
+        var good = $"Good {Guid.NewGuid():N}";
+        var repeated = $"Repeated code {Guid.NewGuid():N}";
+        var tooLong = $"Too long {Guid.NewGuid():N}";
+        var sharedCode = UniqueCode();
+        var csv =
+            "Name,Price,Code\r\n" +
+            $"{good},$1.00,{sharedCode}\r\n" +
+            $"{repeated},$1.00,{sharedCode}\r\n" +
+            $"{tooLong},$1.00,{new string('X', LabTestRules.CodeMaxLength + 1)}\r\n" +
+            $"{a.Name},$9.00,{b.Code}\r\n";
+
+        var response = await admin.PostAsync($"{Url}/import", ImportFile(csv), Ct);
+        var result = await response.Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((1, 0, 3), (result!.Imported, result.Updated, result.Skipped));
+        var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(good)}");
+        Assert.Equal(sharedCode, Assert.Single(page.Items).Code);
+        Assert.Empty((await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(repeated)}")).Items);
+        Assert.Empty((await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(tooLong)}")).Items);
+        Assert.Equal(a, await admin.GetJsonAsync<LabTestDto>($"{Url}/{a.Id}") with { CreatedAt = a.CreatedAt });
+        Assert.Equal(b, await admin.GetJsonAsync<LabTestDto>($"{Url}/{b.Id}") with { CreatedAt = b.CreatedAt });
+    }
+
+    [Fact]
+    public async Task Import_reads_the_code_column_from_xlsx_including_numeric_codes()
+    {
+        var admin = await factory.CreateClientAsAsync(TestUsers.Admin);
+        var text = $"Xlsx text code {Guid.NewGuid():N}";
+        var numeric = $"Xlsx numeric code {Guid.NewGuid():N}";
+        var textCode = UniqueCode();
+        var numericCode = Random.Shared.Next(100_000_000, 999_999_999);
+        using var form = ImportXlsxRows(
+            ["Name", "Price", "Code"],
+            [text, "$1.00", textCode],
+            [numeric, 2.5, numericCode]);
+
+        var response = await admin.PostAsync($"{Url}/import", form, Ct);
+        var result = await response.Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((2, 0, 0), (result!.Imported, result.Updated, result.Skipped));
+        var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(text)}");
+        Assert.Equal(textCode, Assert.Single(page.Items).Code);
+        page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(numeric)}");
+        Assert.Equal(numericCode.ToString(CultureInfo.InvariantCulture), Assert.Single(page.Items).Code);
     }
 
     [Fact]
@@ -302,7 +463,9 @@ public class LabTestsTests(ApiFactory factory)
             await responses[1].Content.ReadFromJsonAsync<ImportLabTestsResult>(Ct),
         };
         Assert.Equal(1, results.Sum(r => r!.Imported));
-        Assert.Equal(1, results.Sum(r => r!.Updated));
+        // The loser retries, finds the same name and price, and writes nothing.
+        Assert.Equal(1, results.Sum(r => r!.Unchanged));
+        Assert.Equal(0, results.Sum(r => r!.Updated));
         Assert.Equal(0, results.Sum(r => r!.Skipped));
         var page = await admin.GetJsonAsync<PagedResult<LabTestDto>>($"{Url}?search={Uri.EscapeDataString(name)}");
         Assert.Single(page.Items);
@@ -599,14 +762,19 @@ public class LabTestsTests(ApiFactory factory)
         return form;
     }
 
-    private static MultipartFormDataContent ImportXlsxFile(params (object? Name, object? Price)[] rows)
+    private static MultipartFormDataContent ImportXlsxFile(params (object? Name, object? Price)[] rows) =>
+        ImportXlsxRows(rows.Select(r => new[] { r.Name, r.Price }).ToArray());
+
+    private static MultipartFormDataContent ImportXlsxRows(params object?[][] rows)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("Tests");
         for (var i = 0; i < rows.Length; i++)
         {
-            SetCell(sheet.Cell(i + 1, 1), rows[i].Name);
-            SetCell(sheet.Cell(i + 1, 2), rows[i].Price);
+            for (var column = 0; column < rows[i].Length; column++)
+            {
+                SetCell(sheet.Cell(i + 1, column + 1), rows[i][column]);
+            }
         }
 
         using var buffer = new MemoryStream();

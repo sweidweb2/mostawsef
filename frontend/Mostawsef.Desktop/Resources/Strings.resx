@@ -318,13 +318,14 @@
   <data name="LabTests.ExportHint" xml:space="preserve"><value>Export all tests as a PDF</value></data>
   <data name="LabTests.Import" xml:space="preserve"><value>Import</value></data>
   <data name="LabTests.ImportTitle" xml:space="preserve"><value>Import lab tests</value></data>
-  <data name="LabTests.ImportHint" xml:space="preserve"><value>Import Name and Price from a CSV or Excel (.xlsx) file. Codes are created automatically. Bad rows are skipped.</value></data>
-  <data name="LabTests.ImportDone" xml:space="preserve"><value>Imported {0} tests. Updated {1}. Skipped {2} rows.</value></data>
+  <data name="LabTests.ImportHint" xml:space="preserve"><value>Import Name, Price and Code from a CSV or Excel (.xlsx) file. Rows without a code keep the existing code, or get a new one. Bad rows are skipped.</value></data>
+  <data name="LabTests.ImportDone" xml:space="preserve"><value>Imported {0} tests. Updated {1}. Unchanged {3}. Skipped {2} rows.</value></data>
+  <data name="LabTests.ImportUpToDate" xml:space="preserve"><value>Nothing to change: {0} tests are already up to date. Skipped {1} rows.</value></data>
   <data name="LabTests.ImportNone" xml:space="preserve"><value>No tests imported or updated. Skipped {0} rows.</value></data>
   <data name="LabTests.ImportEmpty" xml:space="preserve"><value>No tests found in the file.</value></data>
   <data name="LabTests.ImportFailed" xml:space="preserve"><value>Could not import the lab tests.</value></data>
   <data name="LabTests.Template" xml:space="preserve"><value>Template</value></data>
-  <data name="LabTests.TemplateHint" xml:space="preserve"><value>Download a CSV template with Name and Price columns</value></data>
+  <data name="LabTests.TemplateHint" xml:space="preserve"><value>Download an Excel template with Name, Price and Code columns</value></data>
   <data name="LabTests.TemplateSaveTitle" xml:space="preserve"><value>Save import template</value></data>
   <data name="LabTests.TemplateSaved" xml:space="preserve"><value>Template saved to {0}</value></data>
   <data name="LabTests.Field.NamePlaceholder" xml:space="preserve"><value>e.g. Complete blood count</value></data>

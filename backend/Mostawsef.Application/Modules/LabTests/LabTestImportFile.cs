@@ -7,11 +7,12 @@ using Mostawsef.Contracts.LabTests;
 
 namespace Mostawsef.Application.Modules.LabTests;
 
-/// <summary>One Name/Price row from the import file before validation.</summary>
-internal readonly record struct LabTestImportRawRow(int RowNumber, string? Name, string? PriceText);
+/// <summary>One Name/Price/Code row from the import file before validation (Code is optional).</summary>
+internal readonly record struct LabTestImportRawRow(int RowNumber, string? Name, string? PriceText, string? Code);
 
 /// <summary>
-/// Reads the lab-test import CSV or Excel (.xlsx) file (Name + Price in the template shape: <c>$12.00</c>).
+/// Reads the lab-test import CSV or Excel (.xlsx) file: Name, Price (template shape <c>$12.00</c>), optional Code.
+/// Code is the third column so older Name/Price files still import unchanged.
 /// Stops after <see cref="LabTestRules.ImportEmptyStopRows"/> empty rows past the last filled row.
 /// </summary>
 internal static class LabTestImportFile
@@ -134,8 +135,8 @@ internal static class LabTestImportFile
         while ((line = reader.ReadLine()) is not null)
         {
             rowNumber++;
-            var (name, price) = ParseCsvLine(line);
-            if (!AppendRow(rows, ref seenData, ref consecutiveEmpty, rowNumber, name, price))
+            var (name, price, code) = ParseCsvLine(line);
+            if (!AppendRow(rows, ref seenData, ref consecutiveEmpty, rowNumber, name, price, code))
             {
                 break;
             }
@@ -160,7 +161,8 @@ internal static class LabTestImportFile
             {
                 var name = CellText(sheet.Cell(rowNumber, 1));
                 var price = CellText(sheet.Cell(rowNumber, 2));
-                if (!AppendRow(rows, ref seenData, ref consecutiveEmpty, rowNumber, name, price))
+                var code = CellText(sheet.Cell(rowNumber, 3));
+                if (!AppendRow(rows, ref seenData, ref consecutiveEmpty, rowNumber, name, price, code))
                 {
                     break;
                 }
@@ -185,14 +187,15 @@ internal static class LabTestImportFile
         ref int consecutiveEmpty,
         int rowNumber,
         string? name,
-        string? price)
+        string? price,
+        string? code)
     {
         if (!seenData && IsHeaderRow(name, price))
         {
             return true;
         }
 
-        if (IsBlank(name) && IsBlank(price))
+        if (IsBlank(name) && IsBlank(price) && IsBlank(code))
         {
             if (!seenData)
             {
@@ -205,7 +208,7 @@ internal static class LabTestImportFile
 
         seenData = true;
         consecutiveEmpty = 0;
-        rows.Add(new LabTestImportRawRow(rowNumber, name, price));
+        rows.Add(new LabTestImportRawRow(rowNumber, name, price, code));
         if (rows.Count > LabTestRules.MaxImportRows)
         {
             throw AppException.Validation("File", ErrorCodes.TooLarge);
@@ -252,9 +255,9 @@ internal static class LabTestImportFile
         return formatted.Length == 0 ? null : formatted;
     }
 
-    private static (string? Name, string? Price) ParseCsvLine(string line)
+    private static (string? Name, string? Price, string? Code) ParseCsvLine(string line)
     {
-        var fields = new List<string>(2);
+        var fields = new List<string>(3);
         var current = new StringBuilder();
         var inQuotes = false;
         for (var i = 0; i < line.Length; i++)
@@ -300,7 +303,8 @@ internal static class LabTestImportFile
         fields.Add(current.ToString());
         return (
             fields.Count > 0 ? fields[0].Trim() : null,
-            fields.Count > 1 ? fields[1].Trim() : null);
+            fields.Count > 1 ? fields[1].Trim() : null,
+            fields.Count > 2 ? fields[2].Trim() : null);
     }
 
     private static bool IsBlank(string? value) => string.IsNullOrWhiteSpace(value);

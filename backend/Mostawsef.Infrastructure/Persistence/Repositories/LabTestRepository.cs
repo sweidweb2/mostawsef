@@ -56,16 +56,16 @@ public class LabTestRepository(AppDbContext db) : ILabTestRepository
         return hits.ToHashSet(StringComparer.Ordinal);
     }
 
-    public async Task<IReadOnlyList<LabTest>> GetTrackedBySearchNamesAsync(
-        IReadOnlyCollection<string> searchNames, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LabTest>> GetTrackedForImportAsync(
+        IReadOnlyCollection<string> searchNames, IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
     {
-        if (searchNames.Count == 0)
+        if (searchNames.Count == 0 && codes.Count == 0)
         {
             return [];
         }
 
         return await db.LabTests
-            .Where(t => searchNames.Contains(t.SearchName))
+            .Where(t => searchNames.Contains(t.SearchName) || codes.Contains(t.Code))
             .ToListAsync(cancellationToken);
     }
 
